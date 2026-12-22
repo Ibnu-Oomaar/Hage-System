@@ -485,3 +485,61 @@ export const suspendCareerPath = async (req, res) => {
         });
     }
 };
+
+
+ // ==========================================
+// 7. ACTIVATE CAREER PATH
+// ==========================================
+
+export const activateCareerPath = async (req, res) => {
+    try {
+        const { careerPathId } = req.params;
+
+        // Validate Career Path ID
+        if (!mongoose.Types.ObjectId.isValid(careerPathId)) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Invalid career path ID.',
+            });
+        }
+
+        // Find Career Path
+        const careerPath = await CareerPath.findById(careerPathId);
+
+        if (!careerPath) {
+            return res.status(404).json({
+                isSuccess: false,
+                message: 'Career path not found.',
+            });
+        }
+
+        // Check current status
+        if (careerPath.status === 'ACTIVE') {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Career path is already active.',
+            });
+        }
+
+        // Activate Career Path
+        careerPath.status = 'ACTIVE';
+
+        await careerPath.save();
+
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Career path activated successfully.',
+            data: {
+                careerPath,
+            },
+        });
+
+    } catch (error) {
+        console.error('Activate Career Path Error:', error);
+
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Internal server error.',
+        });
+    }
+};
