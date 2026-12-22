@@ -13,6 +13,8 @@ import {
     getConversationHistory,
     analyzeStudent,
     recommendFaculties,
+    compareDepartments,
+    compareUniversities,
     compareFaculties,
 } from '../../controllers/user/aiChat.controller.js';
 
@@ -20,7 +22,10 @@ import userAuthMiddleware from '../../middlewares/user/user_Auth.middleware.js';
 
 const router = Router();
 
+// ==========================================
 // PROTECT ALL AI CHAT ROUTES
+// ==========================================
+
 router.use(userAuthMiddleware);
 
 // ==========================================
@@ -56,6 +61,14 @@ router.get('/conversations/:conversationId/history', getConversationHistory);
 router.post('/analyze-student', analyzeStudent);
 
 router.post('/recommend-faculties', recommendFaculties);
+
+// ==========================================
+// COMPARISON
+// ==========================================
+
+router.post('/compare-departments', compareDepartments);
+
+router.post('/compare-universities', compareUniversities);
 
 router.post('/compare-faculties', compareFaculties);
 
