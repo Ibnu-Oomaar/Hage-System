@@ -216,7 +216,7 @@ export const getAllFaculties = async (req, res) => {
                         select: 'name location',
                     },
                 })
-                .populate('createdBy', 'name email')
+                .populate('createdBy', 'firstName lastName email')
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(perPage),
@@ -280,7 +280,7 @@ export const getFacultyById = async (req, res) => {
                     select: 'name location website ranking',
                 },
             })
-            .populate('createdBy', 'name email');
+            .populate('createdBy', 'firstName lastName email');
 
         // 3. CHECK FACULTY EXISTS
         if (!faculty) {
