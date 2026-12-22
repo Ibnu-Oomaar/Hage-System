@@ -93,7 +93,7 @@ const ListeningServer = async () => {
         await connectToDatabase();
 
         server.listen(port, () => {
-            console.log(`Server successfully started on port ${port}`);
+            console.log(`Hage Server successfully started on port ${port}`);
         });
     } catch (error) {
         console.error("Error starting the server:", error);

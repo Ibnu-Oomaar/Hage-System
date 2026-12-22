@@ -1,5 +1,6 @@
 
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import User from '../../schema/user.schema.js';
 
 // USER AUTHENTICATION MIDDLEWARE
@@ -18,6 +19,17 @@ const authMiddleware = async (req, res, next) => {
         // 2. VERIFY JWT TOKEN
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+        if (
+            !decoded ||
+            typeof decoded.id !== 'string' ||
+            !mongoose.Types.ObjectId.isValid(decoded.id)
+        ) {
+            return res.status(401).json({
+                isSuccess: false,
+                message: 'Oops! Your authentication token is invalid.',
+            });
+        }
+
         // 3. FIND USER ACCOUNT
         const user = await User.findById(decoded.id).select(
             '_id role status isEmailVerified'
@@ -30,8 +42,8 @@ const authMiddleware = async (req, res, next) => {
             });
         }
 
-        // 4. CHECK USER ROLE
-        if (user.role !== 'USER') {
+        // 4. CHECK THE TOKEN AND DATABASE ROLES
+        if (decoded.role !== 'USER' || user.role !== 'USER') {
             return res.status(403).json({
                 isSuccess: false,
                 message: 'Oops! You do not have permission to access this resource.',

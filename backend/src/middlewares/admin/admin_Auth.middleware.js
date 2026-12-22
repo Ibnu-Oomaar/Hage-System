@@ -1,5 +1,6 @@
 
 import jwt from 'jsonwebtoken';
+import mongoose from 'mongoose';
 import User from '../../schema/user.schema.js';
 
 // ADMIN AUTHENTICATION MIDDLEWARE
@@ -18,7 +19,18 @@ const adminAuthMiddleware = async (req, res, next) => {
         // 2. VERIFY JWT TOKEN
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-        // 3. FIND ADMIN ACCOUNT
+        if (
+            !decoded ||
+            typeof decoded.id !== 'string' ||
+            !mongoose.Types.ObjectId.isValid(decoded.id)
+        ) {
+            return res.status(401).json({
+                isSuccess: false,
+                message: 'Oops! Your authentication token is invalid.',
+            });
+        }
+
+        // 3. FIND THE ACCOUNT ASSOCIATED WITH THE TOKEN
         const admin = await User.findById(decoded.id).select(
             '_id role status isEmailVerified'
         );
@@ -26,12 +38,12 @@ const adminAuthMiddleware = async (req, res, next) => {
         if (!admin) {
             return res.status(401).json({
                 isSuccess: false,
-                message: 'Sorry, this admin account could not be authenticated.',
+                message: 'Sorry, this account could not be authenticated.',
             });
         }
 
-        // 4. CHECK ADMIN ROLE
-        if (admin.role !== 'ADMIN') {
+        // 4. CHECK THE TOKEN AND DATABASE ROLES
+        if (decoded.role !== 'ADMIN' || admin.role !== 'ADMIN') {
             return res.status(403).json({
                 isSuccess: false,
                 message: 'Oops! You do not have permission to access this resource.',

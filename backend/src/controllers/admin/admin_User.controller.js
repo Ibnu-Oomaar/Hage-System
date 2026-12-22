@@ -1,4 +1,4 @@
-
+import mongoose from 'mongoose';
 import User from '../../schema/user.schema.js';
 
 // 1. GET ALL USERS
