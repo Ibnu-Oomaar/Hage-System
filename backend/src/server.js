@@ -32,6 +32,7 @@ import adminDepartmentRoutes from './routes/admin/admin_Department.route.js';
 import adminFacultyRoutes from './routes/admin/admin_Faculty.route.js';
 import adminCareerPathRoutes from './routes/admin/admin_CareerPath.route.js';
 import adminAssessmentQuestionRoutes from './routes/admin/admin_AssessmentQuestion.route.js';
+import adminCareerAdvisorRoutes from './routes/admin/admin_CareerAdvisor.route.js';
 // ==========================================
 // EXPRESS SERVER
 // ==========================================
@@ -75,6 +76,7 @@ server.use('/api/admin/departments', adminDepartmentRoutes);
 server.use('/api/admin/faculties', adminFacultyRoutes);
 server.use('/api/admin/career-paths', adminCareerPathRoutes);
 server.use('/api/admin/assessment-questions', adminAssessmentQuestionRoutes);
+server.use('/api/admin/career-advisors', adminCareerAdvisorRoutes);
 // ==========================================
 // 404 NOT FOUND
 // ==========================================
