@@ -11,12 +11,22 @@ import {
     activateFaculty,
 } from '../../controllers/admin/admin_Faculty.controller.js';
 
-import adminAuthMiddleware from '../../middlewares/admin_Auth.middleware.js';
+import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';
+// ==========================================
+// EXPRESS ROUTER
+// ==========================================
 
 const router = express.Router();
 
-// Protect all Faculty Management routes
+// ==========================================
+// ADMIN AUTHENTICATION
+// ==========================================
+
 router.use(adminAuthMiddleware);
+
+// ==========================================
+// FACULTY MANAGEMENT ROUTES
+// ==========================================
 
 // 1. CREATE FACULTY
 router.post('/', createFaculty);
@@ -38,5 +48,9 @@ router.patch('/:facultyId/suspend', suspendFaculty);
 
 // 7. ACTIVATE FACULTY
 router.patch('/:facultyId/activate', activateFaculty);
+
+// ==========================================
+// EXPORT ROUTER
+// ==========================================
 
 export default router;

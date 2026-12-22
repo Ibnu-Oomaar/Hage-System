@@ -1,7 +1,7 @@
 
 import express from 'express';
 import mongoose from 'mongoose';
-import config from 'dotenv';
+import dotenv from 'dotenv';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -10,18 +10,23 @@ import cookieParser from 'cookie-parser';
 // ENVIRONMENT CONFIGURATION
 // ==========================================
 
-config.config();
+dotenv.config();
 
 // ==========================================
 // ROUTE IMPORTS
 // ==========================================
 
+// USER ROUTES
 import userAuthRoutes from './routes/user/user_Auth.route.js';
+import aiChatRoutes from './routes/user/aiChat.route.js';
+
+// ADMIN ROUTES
 import adminAuthRoutes from './routes/admin/admin._Auth.route.js';
 import adminUserRoutes from './routes/admin/admin_User.route.js';
 import adminUniversityRoutes from './routes/admin/admin_University.route.js';
 import adminDepartmentRoutes from './routes/admin/admin_Department.route.js';
-import aiChatRoutes from './routes/user/aiChat.route.js';
+import adminFacultyRoutes from './routes/admin/admin_Faculty.route.js';
+
 // ==========================================
 // EXPRESS SERVER
 // ==========================================
@@ -49,12 +54,17 @@ server.use(cookieParser());
 // API ROUTES
 // ==========================================
 
+// USER
 server.use('/api/user/auth', userAuthRoutes);
+server.use('/api/user/ai', aiChatRoutes);
+
+// ADMIN
 server.use('/api/admin/auth', adminAuthRoutes);
 server.use('/api/admin/users', adminUserRoutes);
 server.use('/api/admin/universities', adminUniversityRoutes);
 server.use('/api/admin/departments', adminDepartmentRoutes);
-server.use('/api/user/ai', aiChatRoutes);
+server.use('/api/admin/faculties', adminFacultyRoutes);
+
 // ==========================================
 // 404 NOT FOUND
 // ==========================================
@@ -104,6 +114,7 @@ const connectToDatabase = async () => {
         await mongoose.connect(process.env.MONGODB_URI);
 
         console.log('Successfully connected database to MongoDB');
+
     } catch (error) {
         console.error('Error connecting to MongoDB:', error);
         throw error;
@@ -125,8 +136,11 @@ const listeningServer = async () => {
         await connectToDatabase();
 
         server.listen(port, () => {
-            console.log(`Hage Server successfully started on port ${port}`);
+            console.log(
+                `Hage Server successfully started on port ${port}`
+            );
         });
+
     } catch (error) {
         console.error('Error starting the server:', error);
         process.exit(1);
