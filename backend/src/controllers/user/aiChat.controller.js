@@ -1,7 +1,9 @@
+
 import AIConversation from '../../schema/aiConversation.schema.js';
 import genAI from '../../config/gemini.config.js';
 import University from '../../schema/university.schema.js';
 import Department from '../../schema/department.schema.js';
+import Faculty from '../../schema/faculty.schema.js';
 import mongoose from 'mongoose';
 
 // ==========================================
@@ -82,6 +84,8 @@ const generateAIResponse = async (contents) => {
             throw error;
         }
     }
+
+    throw new Error('Failed to generate AI response after multiple attempts.');
 };
 
 
@@ -171,7 +175,7 @@ export const sendMessage = async (req, res) => {
             parts: [{ text: item.content }],
         }));
 
-        // 5. ADD NEW USER MESSAGE TO GEMINI INPUT
+        // 5. ADD NEW USER MESSAGE
         contents.push({
             role: 'user',
             parts: [{ text: message.trim() }],
@@ -597,7 +601,7 @@ export const getConversationHistory = async (req, res) => {
             });
         }
 
-        // Return newest messages first
+        // RETURN NEWEST MESSAGES FIRST
         const allMessages = conversation.messages
             .slice()
             .reverse();
@@ -694,7 +698,8 @@ Provide a thoughtful analysis covering:
 5. Suitable career directions to explore.
 6. Questions that could help improve the analysis.
 
-Important instructions:
+IMPORTANT INSTRUCTIONS:
+
 - Do not invent information about the student.
 - Do not make guaranteed claims about future success.
 - Do not treat this analysis as a psychological or professional assessment.
@@ -727,7 +732,7 @@ Important instructions:
 
 
 // ==========================================
-// 11. RECOMMEND DEPARTMENTS
+// 11. RECOMMEND FACULTIES
 // ==========================================
 
 export const recommendFaculties = async (req, res) => {
@@ -758,39 +763,50 @@ export const recommendFaculties = async (req, res) => {
             });
         }
 
-        // 2. GET ACTIVE UNIVERSITIES
-        const universities = await University.find({
-            status: 'ACTIVE',
-        }).select('name location ranking');
-
-        // 3. GET ACTIVE DEPARTMENTS
-        const departments = await Department.find({
+        // 2. GET ACTIVE FACULTIES WITH ACTIVE PARENT DATA
+        const faculties = await Faculty.find({
             status: 'ACTIVE',
         })
             .populate({
-                path: 'university',
+                path: 'department',
                 match: { status: 'ACTIVE' },
-                select: 'name location ranking',
+                select: 'name description university',
+                populate: {
+                    path: 'university',
+                    match: { status: 'ACTIVE' },
+                    select: 'name location ranking',
+                },
             })
-            .select('name description university');
+            .select('name description image department');
 
-        // 4. PREPARE ACTUAL HAGE DATABASE DATA
-        const availableData = departments
-            .filter((department) => department.university)
-            .map((department) => ({
-                departmentId: department._id,
-                departmentName: department.name,
-                description: department.description,
-                universityId: department.university._id,
-                universityName: department.university.name,
-                location: department.university.location,
-                ranking: department.university.ranking,
+        // 3. PREPARE ACTUAL HAGE DATABASE DATA
+        const availableData = faculties
+            .filter(
+                (faculty) =>
+                    faculty.department &&
+                    faculty.department.university
+            )
+            .map((faculty) => ({
+                facultyId: faculty._id,
+                facultyName: faculty.name,
+                description: faculty.description,
+                image: faculty.image,
+
+                departmentId: faculty.department._id,
+                departmentName: faculty.department.name,
+                departmentDescription: faculty.department.description,
+
+                universityId: faculty.department.university._id,
+                universityName: faculty.department.university.name,
+                location: faculty.department.university.location,
+                ranking: faculty.department.university.ranking,
             }));
 
-        if (!universities.length || !availableData.length) {
+        // 4. CHECK AVAILABLE FACULTY DATA
+        if (!availableData.length) {
             return res.status(404).json({
                 isSuccess: false,
-                message: 'University and department data is not available.',
+                message: 'No active faculties are currently available for recommendations.',
             });
         }
 
@@ -806,48 +822,64 @@ export const recommendFaculties = async (req, res) => {
         const prompt = `
 You are an experienced university and career guidance advisor.
 
-Analyze this student's information:
+Your task is to recommend suitable faculties to students
+based on their interests, strengths, favorite subjects and goals.
+
+STUDENT INFORMATION:
 
 ${JSON.stringify(studentInformation, null, 2)}
 
-These are the actual available universities and departments
-in the HAGE database:
+ACTUAL AVAILABLE FACULTIES FROM THE HAGE DATABASE:
 
 ${JSON.stringify(availableData, null, 2)}
 
-Recommend the most suitable departments based on the student's
-interests, strengths, subjects and goals.
+Analyze the student's information carefully and recommend
+the most suitable faculties.
 
-Important rules:
-- Recommend ONLY departments provided in the database.
-- Never invent universities or departments.
-- Explain why each recommendation matches the student.
-- Identify possible career directions without guaranteeing employment.
-- If there is insufficient information, explain what is missing.
-- Do not invent faculty names because Faculty Management
-  has not yet been implemented.
+For each recommendation, explain:
+
+1. Faculty name and university.
+2. What the faculty focuses on.
+3. Why it matches the student's interests.
+4. Which student strengths are relevant.
+5. Possible career directions.
+6. Skills the student may develop.
+7. Potential challenges or considerations.
+
+IMPORTANT RULES:
+
+- Recommend ONLY faculties provided in the HAGE database.
+- Never invent faculty names, universities or departments.
+- Use the actual faculty descriptions provided.
+- Do not invent courses, admission requirements or tuition fees.
+- Do not guarantee employment or future success.
+- Do not claim that a faculty is the best without explaining why.
+- If no faculty is a strong match, say so honestly.
+- If information is insufficient, explain what is missing.
+- Give balanced and practical recommendations.
 - Respond in the same language used by the student.
 `;
 
-        // 7. GENERATE RECOMMENDATIONS
+        // 7. GENERATE FACULTY RECOMMENDATIONS
         const recommendations = await generateAIResponse(prompt);
 
+        // 8. RETURN RECOMMENDATIONS
         return res.status(200).json({
             isSuccess: true,
-            message: 'Department recommendations generated successfully.',
+            message: 'Faculty recommendations generated successfully.',
             data: {
+                studentInformation,
                 recommendations,
-                availableUniversities: universities.length,
-                availableDepartments: availableData.length,
+                availableFaculties: availableData.length,
             },
         });
 
     } catch (error) {
-        console.error('Recommend Departments Error:', error);
+        console.error('Recommend Faculties Error:', error);
 
         return res.status(500).json({
             isSuccess: false,
-            message: 'Failed to generate department recommendations.',
+            message: 'Failed to generate faculty recommendations.',
         });
     }
 };
@@ -857,7 +889,7 @@ Important rules:
 // 12. COMPARE DEPARTMENTS
 // ==========================================
 
-export const compareFaculties = async (req, res) => {
+export const compareDepartments = async (req, res) => {
     try {
         const { departmentIds } = req.body || {};
 
@@ -942,7 +974,8 @@ Provide a balanced comparison covering:
 6. Which student interests may fit each department.
 7. Important information that is missing.
 
-Important rules:
+IMPORTANT RULES:
+
 - Do not invent courses, tuition fees, salaries, or employment statistics.
 - Do not claim one department is universally better.
 - Clearly identify missing information.
@@ -1031,13 +1064,13 @@ export const compareUniversities = async (req, res) => {
             });
         }
 
-        // 5. GET ACTIVE DEPARTMENTS FOR THESE UNIVERSITIES
+        // 5. GET ACTIVE DEPARTMENTS
         const departments = await Department.find({
             university: { $in: uniqueIds },
             status: 'ACTIVE',
         }).select('name description university');
 
-        // 6. PREPARE REAL UNIVERSITY DATABASE INFORMATION
+        // 6. PREPARE REAL UNIVERSITY INFORMATION
         const comparisonData = universities.map((university) => {
             const universityDepartments = departments
                 .filter(
@@ -1118,4 +1151,154 @@ IMPORTANT RULES:
         });
     }
 };
- 
+
+
+// ==========================================
+// 14. COMPARE FACULTIES
+// ==========================================
+
+export const compareFaculties = async (req, res) => {
+    try {
+        const { facultyIds } = req.body || {};
+
+        // 1. VALIDATE FACULTY IDS
+        if (
+            !Array.isArray(facultyIds) ||
+            facultyIds.length < 2 ||
+            facultyIds.length > 4
+        ) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Provide between 2 and 4 faculty IDs to compare.',
+            });
+        }
+
+        // 2. CHECK DUPLICATE IDS
+        const uniqueIds = [...new Set(facultyIds)];
+
+        if (uniqueIds.length !== facultyIds.length) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Duplicate faculty IDs are not allowed.',
+            });
+        }
+
+        // 3. VALIDATE OBJECT IDS
+        const invalidIds = uniqueIds.some(
+            (id) => !isValidObjectId(id)
+        );
+
+        if (invalidIds) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'One or more faculty IDs are invalid.',
+            });
+        }
+
+        // 4. GET ACTIVE FACULTIES WITH ACTIVE PARENT DATA
+        const faculties = await Faculty.find({
+            _id: { $in: uniqueIds },
+            status: 'ACTIVE',
+        })
+            .populate({
+                path: 'department',
+                match: { status: 'ACTIVE' },
+                select: 'name description university',
+                populate: {
+                    path: 'university',
+                    match: { status: 'ACTIVE' },
+                    select: 'name location ranking website',
+                },
+            })
+            .select('name description image department');
+
+        // 5. VALIDATE FACULTY, DEPARTMENT AND UNIVERSITY
+        if (
+            faculties.length !== uniqueIds.length ||
+            faculties.some(
+                (faculty) =>
+                    !faculty.department ||
+                    !faculty.department.university
+            )
+        ) {
+            return res.status(404).json({
+                isSuccess: false,
+                message: 'One or more faculties, departments, or universities were not found or are inactive.',
+            });
+        }
+
+        // 6. PREPARE ACTUAL DATABASE INFORMATION
+        const comparisonData = faculties.map((faculty) => ({
+            facultyId: faculty._id,
+            facultyName: faculty.name,
+            description: faculty.description,
+            image: faculty.image,
+
+            department: {
+                departmentId: faculty.department._id,
+                departmentName: faculty.department.name,
+                description: faculty.department.description,
+            },
+
+            university: {
+                universityId: faculty.department.university._id,
+                universityName: faculty.department.university.name,
+                location: faculty.department.university.location,
+                ranking: faculty.department.university.ranking,
+                website: faculty.department.university.website,
+            },
+        }));
+
+        // 7. CREATE COMPARISON PROMPT
+        const prompt = `
+You are an experienced academic and career guidance advisor.
+
+Compare these actual faculties from the HAGE database:
+
+${JSON.stringify(comparisonData, null, 2)}
+
+Provide a detailed and balanced comparison covering:
+
+1. What each faculty focuses on.
+2. Main academic areas based only on available descriptions.
+3. Possible career directions.
+4. Skills students may develop.
+5. Differences and similarities between faculties.
+6. Which student interests and strengths may fit each faculty.
+7. University and department context.
+8. Important information that is missing.
+
+IMPORTANT RULES:
+
+- Compare ONLY the faculties provided in the database.
+- Do not invent courses, curriculum, tuition fees or admission requirements.
+- Do not invent salaries, employment statistics or job guarantees.
+- Do not claim one faculty is universally better.
+- Clearly identify missing information.
+- Distinguish database facts from general career guidance.
+- Give balanced and practical recommendations.
+- Respond in the same language used by the student.
+`;
+
+        // 8. GENERATE AI COMPARISON
+        const comparison = await generateAIResponse(prompt);
+
+        // 9. RETURN COMPARISON
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Faculty comparison generated successfully.',
+            data: {
+                faculties: comparisonData,
+                comparison,
+            },
+        });
+
+    } catch (error) {
+        console.error('Compare Faculties Error:', error);
+
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Failed to compare faculties.',
+        });
+    }
+};
