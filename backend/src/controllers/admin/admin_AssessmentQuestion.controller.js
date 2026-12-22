@@ -1,6 +1,6 @@
 
 import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
-
+import mongoose from 'mongoose';
 // ==========================================
 // 1. CREATE ASSESSMENT QUESTION
 // ==========================================
