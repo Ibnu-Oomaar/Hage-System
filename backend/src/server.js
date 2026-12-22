@@ -1,28 +1,42 @@
 
-import express from "express";
-import mongoose from "mongoose";
-import config from "dotenv";
-import cors from "cors";
-import helmet from "helmet";
-import cookieParser from "cookie-parser";
+import express from 'express';
+import mongoose from 'mongoose';
+import config from 'dotenv';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 
-// ROUTE IMPORTS
-import userAuthRoutes from "./routes/user/user_Auth.route.js";
-import adminAuthRoutes from "./routes/admin/admin._Auth.route.js";
-import adminUserRoutes from "./routes/admin/admin_User.route.js";
+// ==========================================
+// ENVIRONMENT CONFIGURATION
+// ==========================================
 
 config.config();
 
+// ==========================================
+// ROUTE IMPORTS
+// ==========================================
+
+import userAuthRoutes from './routes/user/user_Auth.route.js';
+import adminAuthRoutes from './routes/admin/admin._Auth.route.js';
+import adminUserRoutes from './routes/admin/admin_User.route.js';
+import adminUniversityRoutes from './routes/admin/admin_University.route.js';
+
+// ==========================================
+// EXPRESS SERVER
+// ==========================================
+
 const server = express();
 
-
+// ==========================================
 // GLOBAL MIDDLEWARES
+// ==========================================
+
 server.use(express.json());
 server.use(express.urlencoded({ extended: true }));
 
 server.use(
     cors({
-        origin: process.env.CLIENT_URL || "http://localhost:5173",
+        origin: process.env.CLIENT_URL || 'http://localhost:5173',
         credentials: true,
     })
 );
@@ -30,15 +44,19 @@ server.use(
 server.use(helmet());
 server.use(cookieParser());
 
-
+// ==========================================
 // API ROUTES
-server.use("/api/user/auth", userAuthRoutes);
-server.use("/api/admin/auth", adminAuthRoutes);
-server.use("/api/admin/users", adminUserRoutes);
+// ==========================================
 
+server.use('/api/user/auth', userAuthRoutes);
+server.use('/api/admin/auth', adminAuthRoutes);
+server.use('/api/admin/users', adminUserRoutes);
+server.use('/api/admin/universities', adminUniversityRoutes);
 
-
+// ==========================================
 // 404 NOT FOUND
+// ==========================================
+
 server.use((req, res) => {
     return res.status(404).json({
         isSuccess: false,
@@ -46,49 +64,61 @@ server.use((req, res) => {
     });
 });
 
-
+// ==========================================
 // GLOBAL ERROR HANDLER
+// ==========================================
+
 server.use((error, req, res, next) => {
-    console.error("Server Error:", error);
+    console.error('Server Error:', error);
 
     if (res.headersSent) {
         return next(error);
     }
 
     const errorStatus = Number(error.status || error.statusCode);
+
     const statusCode =
-        Number.isInteger(errorStatus) && errorStatus >= 400 && errorStatus < 600
+        Number.isInteger(errorStatus) &&
+        errorStatus >= 400 &&
+        errorStatus < 600
             ? errorStatus
             : 500;
 
     return res.status(statusCode).json({
         isSuccess: false,
-        message: statusCode >= 500
-            ? "Oops! Something went wrong on the server."
-            : "The request could not be processed.",
+        message:
+            statusCode >= 500
+                ? 'Oops! Something went wrong on the server.'
+                : 'The request could not be processed.',
     });
 });
 
-
+// ==========================================
 // DATABASE CONNECTION
+// ==========================================
+
 const connectToDatabase = async () => {
     try {
         await mongoose.connect(process.env.MONGODB_URI);
 
-        console.log("Successfully connected database to MongoDB");
+        console.log('Successfully connected database to MongoDB');
     } catch (error) {
-        console.error("Error connecting to MongoDB:", error);
+        console.error('Error connecting to MongoDB:', error);
         throw error;
     }
 };
 
-
+// ==========================================
 // SERVER PORT
+// ==========================================
+
 const port = process.env.PORT || 4040;
 
-
+// ==========================================
 // START SERVER
-const ListeningServer = async () => {
+// ==========================================
+
+const listeningServer = async () => {
     try {
         await connectToDatabase();
 
@@ -96,9 +126,9 @@ const ListeningServer = async () => {
             console.log(`Hage Server successfully started on port ${port}`);
         });
     } catch (error) {
-        console.error("Error starting the server:", error);
+        console.error('Error starting the server:', error);
         process.exit(1);
     }
 };
 
-ListeningServer();
+listeningServer();
