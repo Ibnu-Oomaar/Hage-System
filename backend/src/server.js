@@ -20,7 +20,7 @@ import userAuthRoutes from './routes/user/user_Auth.route.js';
 import adminAuthRoutes from './routes/admin/admin._Auth.route.js';
 import adminUserRoutes from './routes/admin/admin_User.route.js';
 import adminUniversityRoutes from './routes/admin/admin_University.route.js';
-
+import adminDepartmentRoutes from './routes/admin/admin_Department.route.js';
 // ==========================================
 // EXPRESS SERVER
 // ==========================================
@@ -52,7 +52,7 @@ server.use('/api/user/auth', userAuthRoutes);
 server.use('/api/admin/auth', adminAuthRoutes);
 server.use('/api/admin/users', adminUserRoutes);
 server.use('/api/admin/universities', adminUniversityRoutes);
-
+server.use('/api/admin/departments', adminDepartmentRoutes);
 // ==========================================
 // 404 NOT FOUND
 // ==========================================
