@@ -21,6 +21,7 @@ import adminAuthRoutes from './routes/admin/admin._Auth.route.js';
 import adminUserRoutes from './routes/admin/admin_User.route.js';
 import adminUniversityRoutes from './routes/admin/admin_University.route.js';
 import adminDepartmentRoutes from './routes/admin/admin_Department.route.js';
+import aiChatRoutes from './routes/user/aiChat.route.js';
 // ==========================================
 // EXPRESS SERVER
 // ==========================================
@@ -53,6 +54,7 @@ server.use('/api/admin/auth', adminAuthRoutes);
 server.use('/api/admin/users', adminUserRoutes);
 server.use('/api/admin/universities', adminUniversityRoutes);
 server.use('/api/admin/departments', adminDepartmentRoutes);
+server.use('/api/user/ai', aiChatRoutes);
 // ==========================================
 // 404 NOT FOUND
 // ==========================================
