@@ -48,18 +48,40 @@ const validateStudentInput = ({
 // ==========================================
 
 const generateAIResponse = async (contents) => {
-    const response = await genAI.models.generateContent({
-        model: 'gemini-3.5-flash-lite',
-        contents,
-    });
+    const maxAttempts = 3;
 
-    const text = response.text;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+            const response = await genAI.models.generateContent({
+                model: 'gemini-3.5-flash-lite',
+                contents,
+            });
 
-    if (!text || !text.trim()) {
-        throw new Error('Gemini returned an empty response.');
+            const text = response.text;
+
+            if (!text || !text.trim()) {
+                throw new Error('Gemini returned an empty response.');
+            }
+
+            return text.trim();
+
+        } catch (error) {
+            const status = error.status || error.code;
+
+            if (
+                (status === 503 || status === 429) &&
+                attempt < maxAttempts
+            ) {
+                await new Promise((resolve) =>
+                    setTimeout(resolve, attempt * 2000)
+                );
+
+                continue;
+            }
+
+            throw error;
+        }
     }
-
-    return text.trim();
 };
 
 
@@ -946,6 +968,153 @@ Important rules:
         return res.status(500).json({
             isSuccess: false,
             message: 'Failed to compare departments.',
+        });
+    }
+};
+
+
+// ==========================================
+// 13. COMPARE UNIVERSITIES
+// ==========================================
+
+export const compareUniversities = async (req, res) => {
+    try {
+        const { universityIds } = req.body || {};
+
+        // 1. VALIDATE UNIVERSITY IDS
+        if (
+            !Array.isArray(universityIds) ||
+            universityIds.length < 2 ||
+            universityIds.length > 4
+        ) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Provide between 2 and 4 university IDs to compare.',
+            });
+        }
+
+        // 2. CHECK DUPLICATE IDS
+        const uniqueIds = [...new Set(universityIds)];
+
+        if (uniqueIds.length !== universityIds.length) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Duplicate university IDs are not allowed.',
+            });
+        }
+
+        // 3. VALIDATE OBJECT IDS
+        const invalidIds = uniqueIds.some(
+            (id) => !isValidObjectId(id)
+        );
+
+        if (invalidIds) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'One or more university IDs are invalid.',
+            });
+        }
+
+        // 4. GET ACTIVE SOMALILAND UNIVERSITIES
+        const universities = await University.find({
+            _id: { $in: uniqueIds },
+            status: 'ACTIVE',
+            'location.country': 'Somaliland',
+        }).select(
+            'name description location website establishedYear ranking'
+        );
+
+        if (universities.length !== uniqueIds.length) {
+            return res.status(404).json({
+                isSuccess: false,
+                message: 'One or more universities were not found, are inactive, or are not listed in Somaliland.',
+            });
+        }
+
+        // 5. GET ACTIVE DEPARTMENTS FOR THESE UNIVERSITIES
+        const departments = await Department.find({
+            university: { $in: uniqueIds },
+            status: 'ACTIVE',
+        }).select('name description university');
+
+        // 6. PREPARE REAL UNIVERSITY DATABASE INFORMATION
+        const comparisonData = universities.map((university) => {
+            const universityDepartments = departments
+                .filter(
+                    (department) =>
+                        department.university.toString() ===
+                        university._id.toString()
+                )
+                .map((department) => ({
+                    departmentName: department.name,
+                    description: department.description,
+                }));
+
+            return {
+                universityId: university._id,
+                universityName: university.name,
+                description: university.description,
+                location: university.location,
+                website: university.website,
+                establishedYear: university.establishedYear,
+                ranking: university.ranking,
+                departments: universityDepartments,
+            };
+        });
+
+        // 7. CREATE UNIVERSITY COMPARISON PROMPT
+        const prompt = `
+You are an experienced university comparison and academic
+guidance advisor specializing in universities in Somaliland.
+
+Compare the following actual universities from the HAGE database:
+
+${JSON.stringify(comparisonData, null, 2)}
+
+Provide a detailed and balanced comparison covering:
+
+1. University overview and location.
+2. Somaliland ranking, if available in the supplied data.
+3. Available departments.
+4. Academic opportunities based on available information.
+5. Differences and similarities between the universities.
+6. Which type of student may prefer each university.
+7. Important information that is missing.
+8. Practical questions students should ask before choosing.
+
+IMPORTANT RULES:
+
+- Compare ONLY the universities provided in the database.
+- Do not invent rankings or claim that a ranking is officially verified.
+- Do not invent tuition fees, admission requirements, facilities,
+  scholarships, academic programs or employment statistics.
+- Clearly identify information that is missing.
+- Do not assume that a university is better simply because
+  its ranking number is lower.
+- Explain that ranking values depend on their source and methodology.
+- Do not make unsupported claims about academic quality.
+- Give balanced and practical guidance.
+- Respond in the same language used by the student.
+`;
+
+        // 8. GENERATE AI COMPARISON
+        const comparison = await generateAIResponse(prompt);
+
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'University comparison generated successfully.',
+            data: {
+                universities: comparisonData,
+                comparison,
+            },
+        });
+
+    } catch (error) {
+        console.error('Compare Universities Error:', error);
+
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Failed to compare universities.',
         });
     }
 };
