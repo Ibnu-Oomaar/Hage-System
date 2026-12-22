@@ -1,6 +1,6 @@
-
 import CareerPath from '../../schema/careerPath.schema.js';
 import Faculty from '../../schema/faculty.schema.js';
+import mongoose from 'mongoose';
 
 // ==========================================
 // 1. CREATE CAREER PATH
