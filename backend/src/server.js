@@ -19,6 +19,7 @@ dotenv.config();
 // USER ROUTES
 import userAuthRoutes from './routes/user/user_Auth.route.js';
 import aiChatRoutes from './routes/user/aiChat.route.js';
+import assessmentResultRoutes from './routes/user/assessmentResult.route.js';
 
 // ADMIN ROUTES
 import adminAuthRoutes from './routes/admin/admin._Auth.route.js';
@@ -58,6 +59,7 @@ server.use(cookieParser());
 // USER
 server.use('/api/user/auth', userAuthRoutes);
 server.use('/api/user/ai', aiChatRoutes);
+server.use('/api/user/assessment-results', assessmentResultRoutes);
 
 // ADMIN
 server.use('/api/admin/auth', adminAuthRoutes);
