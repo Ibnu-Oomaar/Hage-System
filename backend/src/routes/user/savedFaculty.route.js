@@ -1,10 +1,10 @@
 import express from 'express';
 
 import {
-    saveFaculty,
     getSavedFaculties,
     getSavedFacultyByFacultyId,
     removeSavedFaculty,
+    saveFaculty,
 } from '../../controllers/user/savedFaculty.controller.js';
 
 import userAuthMiddleware from '../../middlewares/user/user_Auth.middleware.js';

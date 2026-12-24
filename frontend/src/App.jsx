@@ -1,19 +1,19 @@
 import './App.css'
 import './styles/theme.css'
 
-import { Navigate, Route, Routes } from 'react-router-dom'
+import {Navigate, Route, Routes} from 'react-router-dom'
 import {
-  AdminForgotPasswordPage,
-  AdminLoginPage,
-  AdminResetPasswordPage,
-  AdminVerifyEmailPage,
-  UserForgotPasswordPage,
-  UserLoginPage,
-  UserRegisterPage,
-  UserResetPasswordPage,
-  UserVerifyEmailPage,
+    AdminForgotPasswordPage,
+    AdminLoginPage,
+    AdminResetPasswordPage,
+    AdminVerifyEmailPage,
+    UserForgotPasswordPage,
+    UserLoginPage,
+    UserRegisterPage,
+    UserResetPasswordPage,
+    UserVerifyEmailPage,
 } from './pages/AuthPages.jsx'
-import { AdminAccountPage, UserAccountPage } from './pages/AccountPages.jsx'
+import {AdminAccountPage, UserAccountPage} from './pages/AccountPages.jsx'
 
 export default function App() {
   return (

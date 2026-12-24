@@ -1,14 +1,13 @@
-
 import express from 'express';
 
 import {
+    activateFaculty,
     createFaculty,
+    deactivateFaculty,
     getAllFaculties,
     getFacultyById,
-    updateFaculty,
-    deactivateFaculty,
     suspendFaculty,
-    activateFaculty,
+    updateFaculty,
 } from '../../controllers/admin/admin_Faculty.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

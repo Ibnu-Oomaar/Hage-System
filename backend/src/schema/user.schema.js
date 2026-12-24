@@ -1,7 +1,6 @@
-
 import mongoose from "mongoose";
 import argon2 from "argon2";
-import { GMAIL_EMAIL_REGEX } from "../utils/emailPolicy.js";
+import {GMAIL_EMAIL_REGEX} from "../utils/emailPolicy.js";
 
 const userSchema = new mongoose.Schema(
     {

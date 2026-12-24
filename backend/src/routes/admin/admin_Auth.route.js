@@ -1,15 +1,14 @@
-
-import { Router } from 'express';
+import {Router} from 'express';
 
 import {
+    adminChangePassword,
+    adminForgotPassword,
     adminLogin,
     adminLogout,
-    getAdminProfile,
-    adminForgotPassword,
-    adminResetPassword,
-    adminChangePassword,
-    adminVerifyEmail,
     adminResendVerification,
+    adminResetPassword,
+    adminVerifyEmail,
+    getAdminProfile,
 } from '../../controllers/admin/admin_Auth.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

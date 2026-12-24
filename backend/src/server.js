@@ -1,12 +1,29 @@
+import express from 'express';
+import mongoose from 'mongoose';
+import dotenv from 'dotenv';
+import cors from 'cors';
+import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
+// USER ROUTES
+import userAuthRoutes from './routes/user/user_Auth.route.js';
+import aiChatRoutes from './routes/user/aiChat.route.js';
+import assessmentResultRoutes from './routes/user/assessmentResult.route.js';
+import aiRecommendationRoutes from './routes/user/aiRecommendation.route.js';
+import savedFacultyRoutes from './routes/user/savedFaculty.route.js';
 
-    import express from 'express';
-    import mongoose from 'mongoose';
-    import dotenv from 'dotenv';
-    import cors from 'cors';
-    import helmet from 'helmet';
-    import cookieParser from 'cookie-parser';
 
-    // ==========================================
+// ADMIN ROUTES
+import adminAuthRoutes from './routes/admin/admin_Auth.route.js';
+import adminUserRoutes from './routes/admin/admin_User.route.js';
+import adminUniversityRoutes from './routes/admin/admin_University.route.js';
+import adminDepartmentRoutes from './routes/admin/admin_Department.route.js';
+import adminFacultyRoutes from './routes/admin/admin_Faculty.route.js';
+import adminCareerPathRoutes from './routes/admin/admin_CareerPath.route.js';
+import adminAssessmentQuestionRoutes from './routes/admin/admin_AssessmentQuestion.route.js';
+import adminCareerAdvisorRoutes from './routes/admin/admin_CareerAdvisor.route.js';
+import adminReportRoutes from './routes/admin/admin_Report.route.js';
+
+// ==========================================
     // ENVIRONMENT CONFIGURATION
     // ==========================================
 
@@ -15,25 +32,7 @@
     // ==========================================
     // ROUTE IMPORTS
     // ==========================================
-
-    // USER ROUTES
-    import userAuthRoutes from './routes/user/user_Auth.route.js';
-    import aiChatRoutes from './routes/user/aiChat.route.js';
-    import assessmentResultRoutes from './routes/user/assessmentResult.route.js';
-    import aiRecommendationRoutes from './routes/user/aiRecommendation.route.js';
-    import savedFacultyRoutes from './routes/user/savedFaculty.route.js';
-
-
-    // ADMIN ROUTES
-    import adminAuthRoutes from './routes/admin/admin_Auth.route.js';
-    import adminUserRoutes from './routes/admin/admin_User.route.js';
-    import adminUniversityRoutes from './routes/admin/admin_University.route.js';
-    import adminDepartmentRoutes from './routes/admin/admin_Department.route.js';
-    import adminFacultyRoutes from './routes/admin/admin_Faculty.route.js';
-    import adminCareerPathRoutes from './routes/admin/admin_CareerPath.route.js';
-    import adminAssessmentQuestionRoutes from './routes/admin/admin_AssessmentQuestion.route.js';
-    import adminCareerAdvisorRoutes from './routes/admin/admin_CareerAdvisor.route.js';
-    // ==========================================
+// ==========================================
     // EXPRESS SERVER
     // ==========================================
 
@@ -77,6 +76,7 @@
     server.use('/api/admin/career-paths', adminCareerPathRoutes);
     server.use('/api/admin/assessment-questions', adminAssessmentQuestionRoutes);
     server.use('/api/admin/career-advisors', adminCareerAdvisorRoutes);
+    server.use('/api/admin/reports', adminReportRoutes);
     // ==========================================
     // 404 NOT FOUND
     // ==========================================

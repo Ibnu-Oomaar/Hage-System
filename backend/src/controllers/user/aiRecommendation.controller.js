@@ -1,4 +1,3 @@
-
 import mongoose from 'mongoose';
 
 import AIRecommendation from '../../schema/aiRecommendation.schema.js';

@@ -1,48 +1,48 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import {useCallback, useEffect, useState} from 'react'
+import {Link, useLocation, useNavigate} from 'react-router-dom'
 import AuthShell from '../components/auth/AuthShell.jsx'
 import GoogleSignInButton from '../components/auth/GoogleSignInButton.jsx'
-import { InputOTP } from '../components/ui/input-otp.jsx'
+import {InputOTP} from '../components/ui/input-otp.jsx'
 import {
-  Field,
-  FormDivider,
-  FormFeedback,
-  MailIcon,
-  PasswordField,
-  SubmitButton,
-  UserIcon,
+    Field,
+    FormDivider,
+    FormFeedback,
+    MailIcon,
+    PasswordField,
+    SubmitButton,
+    UserIcon,
 } from '../components/auth/FormFields.jsx'
 import {
-  adminForgotPassword,
-  adminLogin,
-  adminResetPassword,
-  adminVerifyEmail,
-  adminResendVerification,
+    adminForgotPassword,
+    adminLogin,
+    adminResendVerification,
+    adminResetPassword,
+    adminVerifyEmail,
 } from '../redux/admin/adminAuthSlice.js'
 import {
-  selectAdminAuthError,
-  selectAdminAuthNotice,
-  selectAdminRequestStatus,
-  selectAdminVerificationCooldownUntil,
+    selectAdminAuthError,
+    selectAdminAuthNotice,
+    selectAdminRequestStatus,
+    selectAdminVerificationCooldownUntil,
 } from '../redux/admin/adminSelectors.js'
 import {
-  userForgotPassword,
-  userGoogleLogin,
-  userLogin,
-  userRegister,
-  userResendVerificationCode,
-  userResetPassword,
-  userVerifyEmail,
-  userVerifyResetCode,
+    userForgotPassword,
+    userGoogleLogin,
+    userLogin,
+    userRegister,
+    userResendVerificationCode,
+    userResetPassword,
+    userVerifyEmail,
+    userVerifyResetCode,
 } from '../redux/user/userAuthSlice.js'
 import {
-  selectUserAuthError,
-  selectUserAuthNotice,
-  selectUserRequestStatus,
-  selectUserResetToken,
-  selectUserVerificationCooldownUntil,
+    selectUserAuthError,
+    selectUserAuthNotice,
+    selectUserRequestStatus,
+    selectUserResetToken,
+    selectUserVerificationCooldownUntil,
 } from '../redux/user/userSelectors.js'
-import { useDispatch, useSelector } from 'react-redux'
+import {useDispatch, useSelector} from 'react-redux'
 
 function useCooldown(until) {
   const [now, setNow] = useState(0)

@@ -1,4 +1,3 @@
-
 import AIConversation from '../../schema/aiConversation.schema.js';
 import genAI from '../../config/gemini.config.js';
 import University from '../../schema/university.schema.js';

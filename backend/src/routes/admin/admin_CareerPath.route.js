@@ -1,14 +1,13 @@
-
 import express from 'express';
 
 import {
+    activateCareerPath,
     createCareerPath,
+    deactivateCareerPath,
     getAllCareerPaths,
     getCareerPathById,
-    updateCareerPath,
-    deactivateCareerPath,
     suspendCareerPath,
-    activateCareerPath,
+    updateCareerPath,
 } from '../../controllers/admin/admin_CareerPath.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

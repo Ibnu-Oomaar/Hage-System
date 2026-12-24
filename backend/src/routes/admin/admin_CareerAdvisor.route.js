@@ -1,13 +1,13 @@
 import express from 'express';
 
 import {
+    activateCareerAdvisor,
     createCareerAdvisor,
+    deactivateCareerAdvisor,
     getAllCareerAdvisors,
     getCareerAdvisorById,
-    updateCareerAdvisor,
-    deactivateCareerAdvisor,
     suspendCareerAdvisor,
-    activateCareerAdvisor,
+    updateCareerAdvisor,
 } from '../../controllers/admin/admin_CareerAdvisor.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

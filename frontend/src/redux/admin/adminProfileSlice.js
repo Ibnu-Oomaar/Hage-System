@@ -1,5 +1,5 @@
-import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
-import { adminLogout } from './adminAuthSlice.js'
+import {createAsyncThunk, createSlice} from '@reduxjs/toolkit'
+import {adminLogout} from './adminAuthSlice.js'
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:4040').replace(/\/+$/, '')
 

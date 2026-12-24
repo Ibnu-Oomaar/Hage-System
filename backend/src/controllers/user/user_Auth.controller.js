@@ -1,7 +1,6 @@
-
 import User from '../../schema/user.schema.js';
 import crypto from 'crypto';
-import transporter, { sendVerificationCode } from '../../utils/emailService.js';
+import transporter, {sendVerificationCode} from '../../utils/emailService.js';
 import {
     EMAIL_VERIFICATION_COOLDOWN_MS,
     generateVerificationCode,
@@ -11,7 +10,7 @@ import {
     normalizeEmail,
 } from '../../utils/emailPolicy.js';
 
-import { OAuth2Client } from "google-auth-library";
+import {OAuth2Client} from "google-auth-library";
 
 import jwt from "jsonwebtoken";
 

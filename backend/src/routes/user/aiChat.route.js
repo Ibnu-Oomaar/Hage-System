@@ -1,21 +1,20 @@
-
-import { Router } from 'express';
+import {Router} from 'express';
 
 import {
+    analyzeStudent,
+    clearConversation,
+    compareDepartments,
+    compareFaculties,
+    compareUniversities,
     createConversation,
-    sendMessage,
+    deleteConversation,
     getAllConversations,
     getConversationById,
-    deleteConversation,
-    renameConversation,
-    clearConversation,
-    regenerateResponse,
     getConversationHistory,
-    analyzeStudent,
     recommendFaculties,
-    compareDepartments,
-    compareUniversities,
-    compareFaculties,
+    regenerateResponse,
+    renameConversation,
+    sendMessage,
 } from '../../controllers/user/aiChat.controller.js';
 
 import userAuthMiddleware from '../../middlewares/user/user_Auth.middleware.js';

@@ -1,4 +1,3 @@
-
 import Faculty from '../../schema/faculty.schema.js';
 import Department from '../../schema/department.schema.js';
 import mongoose from 'mongoose';

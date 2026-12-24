@@ -1,4 +1,4 @@
-import { OTPInput, REGEXP_ONLY_DIGITS } from 'input-otp'
+import {OTPInput, REGEXP_ONLY_DIGITS} from 'input-otp'
 
 export function InputOTPGroup({ children }) {
   return <div className="shadcn-otp-group" role="group" aria-label="One-time password">{children}</div>

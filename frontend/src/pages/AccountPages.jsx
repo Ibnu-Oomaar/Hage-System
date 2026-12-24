@@ -1,28 +1,14 @@
-import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
-import { useDispatch, useSelector } from 'react-redux'
+import {useEffect, useState} from 'react'
+import {Link, Navigate, useNavigate} from 'react-router-dom'
+import {useDispatch, useSelector} from 'react-redux'
 import AuthShell from '../components/auth/AuthShell.jsx'
-import { FormFeedback, PasswordField, SubmitButton } from '../components/auth/FormFields.jsx'
-import {
-  adminLogout,
-  clearAdminAuthFeedback,
-} from '../redux/admin/adminAuthSlice.js'
-import { adminChangePassword, getAdminProfile } from '../redux/admin/adminProfileSlice.js'
-import {
-  selectAdminProfile,
-  selectAdminProfileError,
-  selectAdminProfileStatus,
-} from '../redux/admin/adminSelectors.js'
-import {
-  userLogout,
-  clearUserAuthFeedback,
-} from '../redux/user/userAuthSlice.js'
-import { getUserProfile, userChangePassword } from '../redux/user/userProfileSlice.js'
-import {
-  selectUserProfile,
-  selectUserProfileError,
-  selectUserProfileStatus,
-} from '../redux/user/userSelectors.js'
+import {FormFeedback, PasswordField, SubmitButton} from '../components/auth/FormFields.jsx'
+import {adminLogout, clearAdminAuthFeedback,} from '../redux/admin/adminAuthSlice.js'
+import {adminChangePassword, getAdminProfile} from '../redux/admin/adminProfileSlice.js'
+import {selectAdminProfile, selectAdminProfileError, selectAdminProfileStatus,} from '../redux/admin/adminSelectors.js'
+import {clearUserAuthFeedback, userLogout,} from '../redux/user/userAuthSlice.js'
+import {getUserProfile, userChangePassword} from '../redux/user/userProfileSlice.js'
+import {selectUserProfile, selectUserProfileError, selectUserProfileStatus,} from '../redux/user/userSelectors.js'
 
 export function UserAccountPage() {
   return <AccountPage admin={false} />

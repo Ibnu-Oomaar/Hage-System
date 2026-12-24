@@ -1,4 +1,3 @@
-
 import mongoose from 'mongoose';
 
 import AssessmentResult from '../../schema/assessmentResult.schema.js';

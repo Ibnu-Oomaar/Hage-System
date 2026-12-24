@@ -1,4 +1,3 @@
-
 import Department from '../../schema/department.schema.js';
 import University from '../../schema/university.schema.js';
 

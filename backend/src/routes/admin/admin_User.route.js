@@ -1,13 +1,12 @@
-
-import { Router } from 'express';
+import {Router} from 'express';
 
 import {
-    getAllUsers,
-    getUserById,
-    updateUser,
-    suspendUser,
     activateUser,
     deleteUser,
+    getAllUsers,
+    getUserById,
+    suspendUser,
+    updateUser,
 } from '../../controllers/admin/admin_User.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

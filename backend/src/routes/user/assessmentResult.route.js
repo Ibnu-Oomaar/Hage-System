@@ -1,13 +1,12 @@
-
 import express from 'express';
 
 import {
-    createAssessmentResult,
-    submitAssessmentAnswers,
     completeAssessment,
+    createAssessmentResult,
+    deleteAssessmentResult,
     getAllAssessmentResults,
     getAssessmentResultById,
-    deleteAssessmentResult,
+    submitAssessmentAnswers,
 } from '../../controllers/user/assessmentResult.controller.js';
 
 import userAuthMiddleware from '../../middlewares/user/user_Auth.middleware.js';

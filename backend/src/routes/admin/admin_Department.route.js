@@ -1,14 +1,13 @@
-
-import { Router } from 'express';
+import {Router} from 'express';
 
 import {
+    activateDepartment,
     createDepartment,
+    deleteDepartment,
     getAllDepartments,
     getDepartmentById,
-    updateDepartment,
-    deleteDepartment,
     suspendDepartment,
-    activateDepartment,
+    updateDepartment,
 } from '../../controllers/admin/admin_Department.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

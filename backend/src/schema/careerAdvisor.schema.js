@@ -1,4 +1,3 @@
-
 import mongoose from 'mongoose';
 
 const careerAdvisorSchema = new mongoose.Schema(

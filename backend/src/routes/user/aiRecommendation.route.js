@@ -1,12 +1,11 @@
-
 import express from 'express';
 
 import {
-    generateAIRecommendations,
-    getAllAIRecommendations,
-    getAIRecommendationById,
-    updateAIRecommendationStatus,
     deleteAIRecommendation,
+    generateAIRecommendations,
+    getAIRecommendationById,
+    getAllAIRecommendations,
+    updateAIRecommendationStatus,
 } from '../../controllers/user/aiRecommendation.controller.js';
 
 import userAuthMiddleware from '../../middlewares/user/user_Auth.middleware.js';

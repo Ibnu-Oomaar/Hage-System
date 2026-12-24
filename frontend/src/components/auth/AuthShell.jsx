@@ -1,6 +1,6 @@
-import { Link } from 'react-router-dom'
+import {Link} from 'react-router-dom'
 import ThemeToggle from '../theme/ThemeToggle.jsx'
-import { useTheme } from '../../context/ThemeContext.jsx'
+import {useTheme} from '../../context/ThemeContext.jsx'
 
 export default function AuthShell({
   children,

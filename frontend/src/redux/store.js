@@ -1,4 +1,4 @@
-import { configureStore } from '@reduxjs/toolkit'
+import {configureStore} from '@reduxjs/toolkit'
 import userAuthReducer from './user/userAuthSlice.js'
 import userProfileReducer from './user/userProfileSlice.js'
 import adminAuthReducer from './admin/adminAuthSlice.js'

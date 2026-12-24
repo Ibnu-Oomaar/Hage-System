@@ -1,14 +1,13 @@
-
 import express from 'express';
 
 import {
+    activateAssessmentQuestion,
     createAssessmentQuestion,
+    deactivateAssessmentQuestion,
+    deleteAssessmentQuestion,
     getAllAssessmentQuestions,
     getAssessmentQuestionById,
     updateAssessmentQuestion,
-    deactivateAssessmentQuestion,
-    activateAssessmentQuestion,
-    deleteAssessmentQuestion,
 } from '../../controllers/admin/admin_AssessmentQuestion.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

@@ -1,14 +1,13 @@
-
-import { Router } from 'express';
+import {Router} from 'express';
 
 import {
+    activateUniversity,
     createUniversity,
+    deleteUniversity,
     getAllUniversities,
     getUniversityById,
-    updateUniversity,
-    deleteUniversity,
     suspendUniversity,
-    activateUniversity,
+    updateUniversity,
 } from '../../controllers/admin/admin_University.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';

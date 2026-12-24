@@ -1,18 +1,17 @@
-
-import { Router } from 'express';
+import {Router} from 'express';
 
 import {
-    userRegister,
-    userVerifyEmail,
-    userResendVerificationCode,
-    userLogin,
-    userGoogleLogin,
-    userLogout,
     getUserProfile,
-    userForgotPassword,
-    userVerifyResetCode,
-    userResetPassword,
     userChangePassword,
+    userForgotPassword,
+    userGoogleLogin,
+    userLogin,
+    userLogout,
+    userRegister,
+    userResendVerificationCode,
+    userResetPassword,
+    userVerifyEmail,
+    userVerifyResetCode,
 } from '../../controllers/user/user_Auth.controller.js';
 
 import authMiddleware from '../../middlewares/user/user_Auth.middleware.js';

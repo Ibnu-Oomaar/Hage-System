@@ -1,4 +1,3 @@
-
 import University from '../../schema/university.schema.js';
 
 // ==========================================

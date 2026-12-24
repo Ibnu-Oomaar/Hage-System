@@ -1,6 +1,6 @@
 import User from '../../schema/user.schema.js';
 import jwt from 'jsonwebtoken';
-import transporter, { sendVerificationCode } from '../../utils/emailService.js';
+import transporter, {sendVerificationCode} from '../../utils/emailService.js';
 import {
     EMAIL_VERIFICATION_COOLDOWN_MS,
     generateVerificationCode,
