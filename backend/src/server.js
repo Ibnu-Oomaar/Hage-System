@@ -10,6 +10,7 @@ import aiChatRoutes from './routes/user/aiChat.route.js';
 import assessmentResultRoutes from './routes/user/assessmentResult.route.js';
 import aiRecommendationRoutes from './routes/user/aiRecommendation.route.js';
 import savedFacultyRoutes from './routes/user/savedFaculty.route.js';
+import publicCatalogRoutes from './routes/public/catalog.route.js';
 
 
 // ADMIN ROUTES
@@ -65,6 +66,7 @@ import adminReportRoutes from './routes/admin/admin_Report.route.js';
     server.use('/api/user/assessment-results', assessmentResultRoutes);
     server.use('/api/user/ai-recommendations', aiRecommendationRoutes);
     server.use('/api/user/saved-faculties', savedFacultyRoutes);
+    server.use('/api/catalog', publicCatalogRoutes);
 
 
     // ADMIN

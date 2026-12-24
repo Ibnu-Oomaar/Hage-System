@@ -1,0 +1,19 @@
+export const PAGE_SIZE = 10
+export const CARD_PAGE_SIZE = 12
+
+export const RECORD_STATUSES = ['ACTIVE', 'INACTIVE', 'SUSPENDED']
+/* The university list endpoint rejects SUSPENDED as a filter value. */
+export const UNIVERSITY_FILTER_STATUSES = ['ACTIVE', 'INACTIVE']
+export const USER_STATUSES = ['ACTIVE', 'SUSPENDED', 'DELETED']
+export const AUTH_PROVIDERS = ['LOCAL', 'GOOGLE', 'BOTH']
+export const ASSESSMENT_STATUSES = ['IN_PROGRESS', 'COMPLETED']
+export const RECOMMENDATION_STATUSES = ['GENERATED', 'VIEWED', 'ACCEPTED', 'REJECTED']
+
+export const QUESTION_CATEGORIES = [
+  'INTEREST',
+  'SKILLS',
+  'ACADEMIC_STRENGTH',
+  'PERSONALITY',
+  'CAREER_PREFERENCE',
+]
+export const QUESTION_TYPES = ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TEXT']

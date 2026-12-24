@@ -69,3 +69,4 @@ facultySchema.index(
 const Faculty = mongoose.model('Faculty', facultySchema);
 
 export default Faculty;
+    
