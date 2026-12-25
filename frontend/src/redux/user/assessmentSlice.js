@@ -1,11 +1,15 @@
 import { createSlice } from '@reduxjs/toolkit'
 import { assessmentApi } from '../../services/api/user/assessmentApi.js'
-import { fetchAssessmentQuestions } from '../../services/api/user/catalogApi.js'
 import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 
+export const fetchAssessmentAvailability = createApiThunk(
+  'assessment/availability',
+  () => assessmentApi.availability(),
+  { condition: (_, { getState }) => getState().assessment.availabilityStatus !== 'loading' },
+)
 export const fetchAssessments = createApiThunk('assessment/list', (params) => assessmentApi.list(params))
 export const fetchAssessment = createApiThunk('assessment/get', (id) => assessmentApi.get(id))
-export const fetchQuestions = createApiThunk('assessment/questions', () => fetchAssessmentQuestions())
+export const fetchQuestions = createApiThunk('assessment/questions', () => assessmentApi.questions())
 export const startAssessment = createApiThunk('assessment/start', () => assessmentApi.create(), {
   condition: (_, { getState }) => getState().assessment.startStatus !== 'loading',
 })
@@ -32,6 +36,9 @@ const initialState = {
   pagination: { page: 1, totalPages: 0, total: 0 },
   listStatus: 'idle',
   listError: null,
+  availability: null,
+  availabilityStatus: 'idle',
+  availabilityError: null,
   current: null,
   currentStatus: 'idle',
   currentError: null,
@@ -50,6 +57,18 @@ const assessmentSlice = createSlice({
   reducers: {},
   extraReducers(builder) {
     builder
+      .addCase(fetchAssessmentAvailability.pending, (state) => {
+        state.availabilityStatus = 'loading'
+        state.availabilityError = null
+      })
+      .addCase(fetchAssessmentAvailability.fulfilled, (state, action) => {
+        state.availabilityStatus = 'succeeded'
+        state.availability = action.payload
+      })
+      .addCase(fetchAssessmentAvailability.rejected, (state, action) => {
+        state.availabilityStatus = 'failed'
+        state.availabilityError = action.payload
+      })
       .addCase(fetchAssessments.pending, (state) => {
         state.listStatus = 'loading'
         state.listError = null

@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import AssessmentResult from '../../schema/assessmentResult.schema.js';
 import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
 import genAI from '../../config/gemini.config.js';
+import { getCurrentAssessmentAccess } from '../../services/assessment.service.js';
 
 // ==========================================
 // HELPER: VALIDATE OBJECT ID
@@ -12,6 +13,66 @@ const isValidObjectId = (id) => {
     return mongoose.Types.ObjectId.isValid(id);
 };
 
+export const getAssessmentAvailability = async (req, res) => {
+    try {
+        const { assessment, activeQuestionCount, isAvailable } =
+            await getCurrentAssessmentAccess();
+
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Assessment availability retrieved successfully.',
+            data: {
+                availability: {
+                    isAvailable,
+                    title: assessment.title,
+                    activeQuestionCount,
+                },
+            },
+        });
+    } catch (error) {
+        console.error('Get Assessment Availability Error:', error);
+
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Internal server error.',
+        });
+    }
+};
+
+export const getAssessmentQuestions = async (req, res) => {
+    try {
+        const { assessment, isAvailable } = await getCurrentAssessmentAccess();
+
+        if (!isAvailable) {
+            return res.status(403).json({
+                isSuccess: false,
+                message: 'The assessment is not currently published and open to students.',
+            });
+        }
+
+        const assessmentQuestions = await AssessmentQuestion.find({
+            assessment: assessment._id,
+            status: 'ACTIVE',
+        })
+            .select('question description category questionType options.label options.value isRequired order')
+            .sort({ order: 1, _id: 1 });
+
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Assessment questions retrieved successfully.',
+            data: {
+                assessmentQuestions,
+            },
+        });
+    } catch (error) {
+        console.error('Get Student Assessment Questions Error:', error);
+
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Internal server error.',
+        });
+    }
+};
 
 // ==========================================
 // 1. CREATE ASSESSMENT RESULT
@@ -20,8 +81,17 @@ const isValidObjectId = (id) => {
 export const createAssessmentResult = async (req, res) => {
     try {
         const studentId = req.user.id;
+        const { assessment, isAvailable } = await getCurrentAssessmentAccess();
+
+        if (!isAvailable) {
+            return res.status(403).json({
+                isSuccess: false,
+                message: 'The assessment is not currently published and open to students.',
+            });
+        }
 
         const assessmentResult = await AssessmentResult.create({
+            assessment: assessment._id,
             student: studentId,
             status: 'IN_PROGRESS',
         });
@@ -70,6 +140,15 @@ export const submitAssessmentAnswers = async (req, res) => {
             });
         }
 
+        const access = await getCurrentAssessmentAccess();
+
+        if (!access.isAvailable) {
+            return res.status(403).json({
+                isSuccess: false,
+                message: 'The assessment is not currently published and open to students.',
+            });
+        }
+
         // FIND STUDENT ASSESSMENT
         const assessmentResult = await AssessmentResult.findOne({
             _id: assessmentId,
@@ -80,6 +159,13 @@ export const submitAssessmentAnswers = async (req, res) => {
             return res.status(404).json({
                 isSuccess: false,
                 message: 'Assessment result not found.',
+            });
+        }
+
+        if (assessmentResult.assessment?.toString() !== access.assessment._id.toString()) {
+            return res.status(403).json({
+                isSuccess: false,
+                message: 'This assessment result does not belong to the currently open assessment.',
             });
         }
 
@@ -111,6 +197,7 @@ export const submitAssessmentAnswers = async (req, res) => {
         // GET ACTIVE QUESTIONS
         const questions = await AssessmentQuestion.find({
             _id: { $in: questionIds },
+            assessment: access.assessment._id,
             status: 'ACTIVE',
         });
 
@@ -265,6 +352,15 @@ export const completeAssessment = async (req, res) => {
             });
         }
 
+        const access = await getCurrentAssessmentAccess();
+
+        if (!access.isAvailable) {
+            return res.status(403).json({
+                isSuccess: false,
+                message: 'The assessment is not currently published and open to students.',
+            });
+        }
+
         // FIND ASSESSMENT
         const assessmentResult = await AssessmentResult.findOne({
             _id: assessmentId,
@@ -278,6 +374,13 @@ export const completeAssessment = async (req, res) => {
             });
         }
 
+        if (assessmentResult.assessment?.toString() !== access.assessment._id.toString()) {
+            return res.status(403).json({
+                isSuccess: false,
+                message: 'This assessment result does not belong to the currently open assessment.',
+            });
+        }
+
         if (assessmentResult.status === 'COMPLETED') {
             return res.status(400).json({
                 isSuccess: false,
@@ -285,8 +388,9 @@ export const completeAssessment = async (req, res) => {
             });
         }
 
-        // GET ALL ACTIVE REQUIRED QUESTIONS
+        // GET ALL ACTIVE REQUIRED QUESTIONS FOR THIS ASSESSMENT
         const requiredQuestions = await AssessmentQuestion.find({
+            assessment: access.assessment._id,
             status: 'ACTIVE',
             isRequired: true,
         });
@@ -325,6 +429,8 @@ export const completeAssessment = async (req, res) => {
 
         const questions = await AssessmentQuestion.find({
             _id: { $in: questionIds },
+            assessment: access.assessment._id,
+            status: 'ACTIVE',
         });
 
         const questionMap = new Map(
@@ -564,7 +670,10 @@ export const getAssessmentResultById = async (req, res) => {
             _id: assessmentId,
             student: studentId,
         })
-            .populate('answers.question');
+            .populate({
+                path: 'answers.question',
+                select: 'question description category questionType options.label options.value isRequired order',
+            });
 
         if (!assessmentResult) {
             return res.status(404).json({

@@ -1,7 +1,7 @@
 /*
  * Public catalog endpoints can be overridden with VITE_*_ENDPOINT variables.
  * The backend exposes read-only public routes for universities, departments and
- * faculties; other catalogs stay disabled until their own public endpoints exist.
+ * faculties. Assessment questions use the authenticated assessment workflow.
  */
 import { API_BASE_URL } from './env.js'
 
@@ -14,7 +14,7 @@ export const CATALOG_ENDPOINTS = {
   faculties: read(import.meta.env.VITE_FACULTIES_ENDPOINT) || publicEndpoint('faculties'),
   careerPaths: read(import.meta.env.VITE_CAREER_PATHS_ENDPOINT),
   careerAdvisors: read(import.meta.env.VITE_CAREER_ADVISORS_ENDPOINT) || publicEndpoint('career-advisors'),
-  assessmentQuestions: read(import.meta.env.VITE_ASSESSMENT_QUESTIONS_ENDPOINT),
+  assessmentQuestions: `${API_BASE_URL}/api/user/assessment-results/questions`,
 }
 
 export const isCatalogEnabled = (key) => Boolean(CATALOG_ENDPOINTS[key])

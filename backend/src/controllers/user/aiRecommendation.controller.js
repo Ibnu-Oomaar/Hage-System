@@ -6,6 +6,7 @@ import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
 import Faculty from '../../schema/faculty.schema.js';
 import CareerPath from '../../schema/careerPath.schema.js';
 import genAI from '../../config/gemini.config.js';
+import { ensureCurrentAssessment } from '../../services/assessment.service.js';
 
 // ==========================================
 // HELPER 1: VALIDATE OBJECT ID
@@ -154,6 +155,8 @@ export const generateAIRecommendations = async (req, res) => {
             });
         }
 
+        await ensureCurrentAssessment();
+
         // FIND COMPLETED STUDENT ASSESSMENT
         const assessmentResult = await AssessmentResult.findOne({
             _id: assessmentResultId,
@@ -175,7 +178,7 @@ export const generateAIRecommendations = async (req, res) => {
 
         const questions = await AssessmentQuestion.find({
             _id: { $in: questionIds },
-            status: 'ACTIVE',
+            assessment: assessmentResult.assessment,
         });
 
         // BUILD STUDENT PROFILE

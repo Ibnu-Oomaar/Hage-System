@@ -2,6 +2,13 @@ import mongoose from 'mongoose';
 
 const assessmentResultSchema = new mongoose.Schema(
     {
+        assessment: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Assessment',
+            default: null,
+            index: true,
+        },
+
         student: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User',

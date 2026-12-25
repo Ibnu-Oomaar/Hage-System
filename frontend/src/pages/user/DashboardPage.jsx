@@ -11,17 +11,16 @@ import Button from '../../components/common/Button.jsx'
 import PageHeader from '../../components/common/PageHeader.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { ErrorState } from '../../components/feedback/States.jsx'
-import { isCatalogEnabled } from '../../constants/catalog.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
+import { fetchAssessmentAvailability } from '../../redux/user/assessmentSlice.js'
 import { loadDashboard } from '../../redux/user/userDashboardSlice.js'
 import { selectUserProfile } from '../../redux/user/userSelectors.js'
 import { formatDate, plural } from '../../utils/format.js'
 import { RANGES, seriesFor } from '../../utils/series.js'
 
 /** The single most useful thing to do next, worked out from what exists. */
-function nextStep({ assessments, recommendations, saved }) {
+function nextStep({ assessments, recommendations, saved }, canAssess) {
   const unfinished = assessments.data?.items.find((item) => item.status === 'IN_PROGRESS')
-  const canAssess = isCatalogEnabled('assessmentQuestions')
 
   if (unfinished && canAssess) {
     return { text: 'You started an assessment and have not completed it.', to: `/assessment/${unfinished._id}`, action: 'Continue assessment' }
@@ -125,17 +124,21 @@ export default function DashboardPage() {
   const dispatch = useDispatch()
   const profile = useSelector(selectUserProfile)
   const { status, sections } = useSelector((state) => state.userDashboard)
+  const assessmentAvailability = useSelector((state) => state.assessment.availability)
 
   const load = useCallback(() => dispatch(loadDashboard()), [dispatch])
   useEffect(() => {
     load()
   }, [load])
+  useEffect(() => {
+    dispatch(fetchAssessmentAvailability())
+  }, [dispatch])
 
   if (status === 'failed') return <ErrorState onRetry={load} />
   if (!sections) return <LoadingBlock label="Loading your dashboard…" />
 
   const { assessments, recommendations, saved, conversations } = sections
-  const next = nextStep(sections)
+  const next = nextStep(sections, assessmentAvailability?.isAvailable === true)
   const savedCount = saved.data?.pagination.total
 
   return (

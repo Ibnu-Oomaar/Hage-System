@@ -10,11 +10,15 @@ import ConfirmDialog from '../../components/feedback/ConfirmDialog.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { Alert, EmptyState, ErrorState } from '../../components/feedback/States.jsx'
 import { FilterSelect } from '../../components/forms/Fields.jsx'
-import { isCatalogEnabled } from '../../constants/catalog.js'
 import { ASSESSMENT_STATUSES, PAGE_SIZE } from '../../constants/options.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
-import { deleteAssessment, fetchAssessments, startAssessment } from '../../redux/user/assessmentSlice.js'
+import {
+  deleteAssessment,
+  fetchAssessmentAvailability,
+  fetchAssessments,
+  startAssessment,
+} from '../../redux/user/assessmentSlice.js'
 import { formatDateTime, plural } from '../../utils/format.js'
 
 export default function AssessmentPage() {
@@ -22,14 +26,24 @@ export default function AssessmentPage() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
-  const { items, pagination, listStatus, listError, startStatus } = useSelector((state) => state.assessment)
+  const {
+    items,
+    pagination,
+    listStatus,
+    listError,
+    startStatus,
+    availability,
+    availabilityStatus,
+    availabilityError,
+  } = useSelector((state) => state.assessment)
   const [toDelete, setToDelete] = useState(null)
-  const canAnswer = isCatalogEnabled('assessmentQuestions')
+  const canAnswer = availabilityStatus === 'succeeded' && availability?.isAvailable === true
   const page = Number(params.get('page')) || 1
   const status = params.get('status') || ''
 
   const load = useCallback(() => {
     dispatch(fetchAssessments({ page, limit: PAGE_SIZE, status }))
+    dispatch(fetchAssessmentAvailability())
   }, [dispatch, page, status])
 
   useEffect(load, [load])
@@ -66,10 +80,18 @@ export default function AssessmentPage() {
         )}
       />
 
-      {!canAnswer && (
+      {availabilityStatus === 'failed' && (
+        <ErrorState
+          title="Assessment availability could not be checked"
+          error={availabilityError}
+          onRetry={() => dispatch(fetchAssessmentAvailability())}
+        />
+      )}
+
+      {availabilityStatus === 'succeeded' && !canAnswer && (
         <Alert tone="warning" className="mb-5">
-          The assessment questions are not open to students yet, so a new assessment cannot be answered here. You can
-          still view earlier results below, or ask for quick suggestions under AI guidance.
+          An administrator must publish the assessment and open it to students before a new assessment can be started.
+          Earlier results remain available below.
         </Alert>
       )}
 
@@ -91,7 +113,7 @@ export default function AssessmentPage() {
         <EmptyState
           icon="checklist"
           title={status ? 'No assessments with this status' : 'No assessments yet'}
-          actions={!canAnswer && <Button to="/guidance">Open AI guidance</Button>}
+          actions={availabilityStatus === 'succeeded' && !canAnswer && <Button to="/guidance">Open AI guidance</Button>}
         >
           {canAnswer ? 'Start one when you have about ten quiet minutes.' : 'Your results will appear here.'}
         </EmptyState>

@@ -1,5 +1,18 @@
 import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
 import mongoose from 'mongoose';
+import { ensureCurrentAssessment } from '../../services/assessment.service.js';
+
+const closeAssessmentIfNoActiveQuestions = async (assessment) => {
+    const activeQuestionCount = await AssessmentQuestion.countDocuments({
+        assessment: assessment._id,
+        status: 'ACTIVE',
+    });
+
+    if (activeQuestionCount === 0 && assessment.accessStatus === 'OPEN') {
+        assessment.accessStatus = 'CLOSED';
+        await assessment.save();
+    }
+};
 // ==========================================
 // 1. CREATE ASSESSMENT QUESTION
 // ==========================================
@@ -65,8 +78,11 @@ export const createAssessmentQuestion = async (req, res) => {
             });
         }
 
+        const assessment = await ensureCurrentAssessment();
+
         // CREATE QUESTION
         const assessmentQuestion = await AssessmentQuestion.create({
+            assessment: assessment._id,
             question,
             description,
             category,
@@ -125,7 +141,8 @@ export const getAllAssessmentQuestions = async (req, res) => {
             });
         }
 
-        const filter = {};
+        const assessment = await ensureCurrentAssessment();
+        const filter = { assessment: assessment._id };
 
         if (category) {
             filter.category = category;
@@ -189,7 +206,11 @@ export const getAssessmentQuestionById = async (req, res) => {
         }
 
         // FIND QUESTION
-        const assessmentQuestion = await AssessmentQuestion.findById(questionId)
+        const assessment = await ensureCurrentAssessment();
+        const assessmentQuestion = await AssessmentQuestion.findOne({
+            _id: questionId,
+            assessment: assessment._id,
+        })
             .populate('createdBy', 'firstName lastName email');
 
         if (!assessmentQuestion) {
@@ -245,7 +266,11 @@ export const updateAssessmentQuestion = async (req, res) => {
         }
 
         // FIND QUESTION
-        const assessmentQuestion = await AssessmentQuestion.findById(questionId);
+        const assessment = await ensureCurrentAssessment();
+        const assessmentQuestion = await AssessmentQuestion.findOne({
+            _id: questionId,
+            assessment: assessment._id,
+        });
 
         if (!assessmentQuestion) {
             return res.status(404).json({
@@ -351,7 +376,11 @@ export const deactivateAssessmentQuestion = async (req, res) => {
         }
 
         // FIND QUESTION
-        const assessmentQuestion = await AssessmentQuestion.findById(questionId);
+        const assessment = await ensureCurrentAssessment();
+        const assessmentQuestion = await AssessmentQuestion.findOne({
+            _id: questionId,
+            assessment: assessment._id,
+        });
 
         if (!assessmentQuestion) {
             return res.status(404).json({
@@ -372,6 +401,7 @@ export const deactivateAssessmentQuestion = async (req, res) => {
         assessmentQuestion.status = 'INACTIVE';
 
         await assessmentQuestion.save();
+        await closeAssessmentIfNoActiveQuestions(assessment);
 
         return res.status(200).json({
             isSuccess: true,
@@ -408,7 +438,11 @@ export const activateAssessmentQuestion = async (req, res) => {
         }
 
         // FIND QUESTION
-        const assessmentQuestion = await AssessmentQuestion.findById(questionId);
+        const assessment = await ensureCurrentAssessment();
+        const assessmentQuestion = await AssessmentQuestion.findOne({
+            _id: questionId,
+            assessment: assessment._id,
+        });
 
         if (!assessmentQuestion) {
             return res.status(404).json({
@@ -466,7 +500,11 @@ export const deleteAssessmentQuestion = async (req, res) => {
         }
 
         // FIND QUESTION
-        const assessmentQuestion = await AssessmentQuestion.findById(questionId);
+        const assessment = await ensureCurrentAssessment();
+        const assessmentQuestion = await AssessmentQuestion.findOne({
+            _id: questionId,
+            assessment: assessment._id,
+        });
 
         if (!assessmentQuestion) {
             return res.status(404).json({
@@ -479,6 +517,7 @@ export const deleteAssessmentQuestion = async (req, res) => {
         assessmentQuestion.status = 'INACTIVE';
 
         await assessmentQuestion.save();
+        await closeAssessmentIfNoActiveQuestions(assessment);
 
         return res.status(200).json({
             isSuccess: true,

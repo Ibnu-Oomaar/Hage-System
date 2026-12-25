@@ -9,6 +9,10 @@ import {
     getAssessmentQuestionById,
     updateAssessmentQuestion,
 } from '../../controllers/admin/admin_AssessmentQuestion.controller.js';
+import {
+    getCurrentAssessmentSettings,
+    updateCurrentAssessmentSettings,
+} from '../../controllers/admin/admin_Assessment.controller.js';
 
 import adminAuthMiddleware from '../../middlewares/admin/admin_Auth.middleware.js';
 
@@ -18,6 +22,10 @@ const router = express.Router();
 router.use(adminAuthMiddleware);
 
 // ASSESSMENT QUESTION ROUTES
+router.get('/settings/current', getCurrentAssessmentSettings);
+
+router.patch('/settings/current', updateCurrentAssessmentSettings);
+
 router.post('/', createAssessmentQuestion);
 
 router.get('/', getAllAssessmentQuestions);

@@ -4,7 +4,9 @@ import {
     completeAssessment,
     createAssessmentResult,
     deleteAssessmentResult,
+    getAssessmentAvailability,
     getAllAssessmentResults,
+    getAssessmentQuestions,
     getAssessmentResultById,
     submitAssessmentAnswers,
 } from '../../controllers/user/assessmentResult.controller.js';
@@ -17,6 +19,10 @@ const router = express.Router();
 router.use(userAuthMiddleware);
 
 // ASSESSMENT RESULT ROUTES
+router.get('/availability', getAssessmentAvailability);
+
+router.get('/questions', getAssessmentQuestions);
+
 router.post('/', createAssessmentResult);
 
 router.patch('/:assessmentId/answers', submitAssessmentAnswers);

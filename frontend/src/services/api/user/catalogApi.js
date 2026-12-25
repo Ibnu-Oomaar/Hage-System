@@ -77,11 +77,3 @@ export async function fetchCareerPaths(facultyId) {
   })
   return body.data.careerPaths
 }
-
-export async function fetchAssessmentQuestions() {
-  const body = await send({
-    url: endpoint('assessmentQuestions'),
-    params: { status: 'ACTIVE', limit: 100 },
-  })
-  return body.data.assessmentQuestions
-}
