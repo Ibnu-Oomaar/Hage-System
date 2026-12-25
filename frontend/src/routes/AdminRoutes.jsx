@@ -13,6 +13,7 @@ export const adminRoutes = (
       <Route path="faculties" element={<Page.AdminFaculties />} />
       <Route path="career-paths" element={<Page.AdminCareerPaths />} />
       <Route path="assessment-questions" element={<Page.AdminQuestions />} />
+      <Route path="reports" element={<Page.AdminReports />} />
       <Route path="advisors" element={<Page.AdminAdvisors />} />
       <Route path="users" element={<Page.AdminUsers />} />
       <Route path="account" element={<Page.AdminAccount />} />

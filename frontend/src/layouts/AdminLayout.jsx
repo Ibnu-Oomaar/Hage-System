@@ -27,6 +27,10 @@ const GROUPS = [
     ],
   },
   {
+    label: 'Insights',
+    items: [{ to: '/admin/reports', label: 'Reports', icon: 'trend' }],
+  },
+  {
     label: 'People',
     items: [
       { to: '/admin/users', label: 'Students', icon: 'user' },

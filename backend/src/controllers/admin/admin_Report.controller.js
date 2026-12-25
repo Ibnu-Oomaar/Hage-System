@@ -244,7 +244,7 @@ const addCollectionWorksheet = async (
     if (allKeys.length === 0) {
         worksheet.addRow(['No records found']);
         return {
-            collectionName,
+            moduleName: collectionName,
             recordCount: records.length
         };
     }
@@ -268,7 +268,7 @@ const addCollectionWorksheet = async (
     styleWorksheet(worksheet);
 
     return {
-        collectionName,
+        moduleName: collectionName,
         recordCount: records.length
     };
 };
@@ -299,7 +299,7 @@ const addSummaryWorksheet = (workbook, reportData) => {
 
     for (const module of reportData.moduleRecordCounts) {
         worksheet.addRow({
-            field: module.collectionName,
+            field: module.moduleName,
             value: module.recordCount
         });
     }
