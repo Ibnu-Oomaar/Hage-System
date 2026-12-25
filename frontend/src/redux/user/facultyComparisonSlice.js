@@ -2,6 +2,8 @@ import { createSlice } from '@reduxjs/toolkit'
 import { guidanceApi } from '../../services/api/user/guidanceApi.js'
 import { recommendationApi } from '../../services/api/user/recommendationApi.js'
 import { savedFacultyApi } from '../../services/api/user/savedFacultyApi.js'
+import { isCatalogEnabled } from '../../constants/catalog.js'
+import { facultyCatalogApi } from '../../services/api/user/catalogApi.js'
 import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 import { idOf } from '../../utils/format.js'
 
@@ -38,10 +40,11 @@ export function toComparable(faculty) {
 }
 
 /*
- * Comparison needs record IDs. Until a public catalog exists, the only faculties a
- * student can see are the ones they saved and the ones recommended to them.
+ * Comparison needs record IDs. The faculties a student can pick from are the ones
+ * they saved, the ones recommended to them and, when the faculty list is open, the
+ * ones they added from it.
  */
-export const loadCandidates = createApiThunk('comparison/candidates', async () => {
+export const loadCandidates = createApiThunk('comparison/candidates', async (_, { getState }) => {
   const results = await Promise.allSettled([
     savedFacultyApi.list({ limit: 100 }),
     recommendationApi.list({ limit: 20 }),
@@ -60,6 +63,15 @@ export const loadCandidates = createApiThunk('comparison/candidates', async () =
     const next = toComparable(document)
     // Saved records come first and are the most complete, so they win.
     if (next && !faculties.has(next.id)) faculties.set(next.id, next)
+  }
+
+  if (isCatalogEnabled('faculties')) {
+    const missing = getState().comparison.selected.faculties.filter((id) => !faculties.has(id))
+    const added = await Promise.allSettled(missing.map((id) => facultyCatalogApi.get(id)))
+    for (const result of added) {
+      const next = toComparable(result.value)
+      if (next) faculties.set(next.id, next)
+    }
   }
   return [...faculties.values()]
 })

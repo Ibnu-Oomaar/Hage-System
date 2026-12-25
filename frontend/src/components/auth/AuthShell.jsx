@@ -1,6 +1,7 @@
-import {Link} from 'react-router-dom'
-import ThemeToggle from '../theme/ThemeToggle.jsx'
-import {useTheme} from '../../context/ThemeContext.jsx'
+import { Link } from 'react-router-dom'
+import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
+import BrandLogo from '../common/BrandLogo.jsx'
+import ThemeSelector from '../navigation/ThemeSelector.jsx'
 
 export default function AuthShell({
   children,
@@ -9,11 +10,11 @@ export default function AuthShell({
   activeTab,
   admin = false,
 }) {
-  const { theme } = useTheme()
+  useDocumentTitle(title)
 
   return (
     <main className="auth-shell">
-      <div className="auth-theme-control"><ThemeToggle /></div>
+      <div className="auth-theme-control"><ThemeSelector /></div>
       <div className="auth-orb auth-orb-purple" aria-hidden="true" />
       <div className="auth-orb auth-orb-teal" aria-hidden="true" />
       <div className="auth-illustration" aria-hidden="true">
@@ -25,10 +26,7 @@ export default function AuthShell({
       </div>
       <div className="auth-layout">
         <Link className="auth-brand" to="/" aria-label="HAGE home">
-          <span className="auth-brand-marks" aria-hidden="true">
-            <img src={theme === 'dark' ? '/hagedark.svg' : '/logo.svg'} alt="" />
-          </span>
-          <span>DISCOVER YOUR FUTURE</span>
+          <BrandLogo variant="lockup" height={190} className="auth-brand-logo" />
         </Link>
 
         <section className="auth-panel" aria-label="Authentication">
@@ -55,8 +53,8 @@ export default function AuthShell({
                   Login
                 </Link>
                 <Link
-                  className={`auth-tab${activeTab === 'signup' ? ' active' : ''}`}
-                  to="/signup"
+                  className={`auth-tab${activeTab === 'register' ? ' active' : ''}`}
+                  to="/register"
                 >
                   Sign Up
                 </Link>

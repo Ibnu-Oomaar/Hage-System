@@ -6,7 +6,6 @@ import AppShell from '../components/navigation/AppShell.jsx'
 import { adminLogout } from '../redux/admin/adminAuthSlice.js'
 import { selectAdminProfile, selectAdminRequestStatus } from '../redux/admin/adminSelectors.js'
 import { notify } from '../redux/shared/notificationSlice.js'
-import { setSessionHint } from '../utils/sessionHint.js'
 
 const GROUPS = [
   { items: [{ to: '/admin/dashboard', label: 'Dashboard', icon: 'home' }] },
@@ -27,10 +26,6 @@ const GROUPS = [
     ],
   },
   {
-    label: 'Insights',
-    items: [{ to: '/admin/reports', label: 'Reports', icon: 'trend' }],
-  },
-  {
     label: 'People',
     items: [
       { to: '/admin/users', label: 'Students', icon: 'user' },
@@ -47,12 +42,17 @@ const SEARCH_SCOPES = [
   { to: '/admin/career-paths', label: 'career paths' },
 ]
 
-const PROMO = {
-  title: 'Keep the catalog current',
-  text: 'Recommendations are only as good as the faculty descriptions.',
-  to: '/admin/faculties',
-  action: 'Review faculties',
-}
+const TABS = [
+  { to: '/admin/dashboard', label: 'Overview' },
+  { to: '/admin/universities', label: 'Universities' },
+  { to: '/admin/departments', label: 'Departments' },
+  { to: '/admin/faculties', label: 'Faculties' },
+  { to: '/admin/users', label: 'Students' },
+  { to: '/admin/assessment-questions', label: 'Questions' },
+]
+
+// The icon rail carries every section; "My account" is in the profile menu.
+const RAIL = GROUPS.flatMap((group) => group.items).filter((item) => item.to !== '/admin/account')
 
 export default function AdminLayout() {
   const dispatch = useDispatch()
@@ -63,7 +63,6 @@ export default function AdminLayout() {
   async function signOut() {
     try {
       await dispatch(adminLogout()).unwrap()
-      setSessionHint('admin', false)
       navigate('/admin/login', { replace: true })
     } catch (error) {
       dispatch(notify(error.message || 'Could not sign out. Please try again.', 'error'))
@@ -73,10 +72,12 @@ export default function AdminLayout() {
   return (
     <AppShell
       groups={GROUPS}
+      tabs={TABS}
+      rail={RAIL}
+      helpTo="/faq"
       homeTo="/admin/dashboard"
       accountTo="/admin/account"
       role="Admin, full access"
-      promo={PROMO}
       searchScopes={SEARCH_SCOPES}
       user={profile}
       onSignOut={signOut}

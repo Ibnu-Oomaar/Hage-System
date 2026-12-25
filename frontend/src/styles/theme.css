@@ -1,344 +1,112 @@
+/* Official HAGE palette. Every colour in the app resolves from these tokens. */
 :root,
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   color-scheme: light;
-  --purple: #7655d9;
-  --purple-dark: #6142c5;
-  --teal: #20b6aa;
-  --ink: #171923;
-  --muted: #9298a8;
-  --line: #e8eaf0;
+  --brand-purple: #635bdb;
+  --brand-teal: #20bfa9;
   --page-bg: #ffffff;
   --surface: #f7f8fc;
   --surface-elevated: #ffffff;
   --surface-input: #ffffff;
-  --text-primary: #171923;
-  --text-secondary: #687083;
-  --text-muted: #9298a8;
-  --border-color: #e8eaf0;
-  --brand-purple: #7655d9;
-  --brand-teal: #20b6aa;
-  --brand-gradient: linear-gradient(110deg, #7655d9 0%, #20b6aa 100%);
-  --header-bg: rgba(255, 255, 255, .9);
-  --shadow-soft: 0 18px 50px rgba(28, 31, 48, .08);
+  --text-primary: #10182f;
+  --text-secondary: #6b7280;
+  --border-color: #e5e7eb;
+  --on-primary: #ffffff;
+  /* Teal and status colours darkened so they stay readable as text on white. */
+  --accent-ink: color-mix(in srgb, #20bfa9 62%, #10182f);
+  --danger: #c2364a;
+  --warning: #9a6400;
 }
 
-:root[data-theme="dark"] .auth-orb-purple {
-  background: rgba(118, 85, 217, .14);
-}
-
-:root[data-theme="dark"] .auth-orb-teal {
-  background: rgba(32, 182, 170, .12);
-}
-
-:root[data-theme="dark"] .auth-illustration {
-  color: rgba(32, 182, 170, .2);
-}
-
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
-  --purple: #9879f0;
-  --purple-dark: #7655d9;
-  --teal: #31c7b9;
-  --ink: #f8fafc;
-  --muted: #9298a8;
-  --line: #292d39;
-  --surface: #11131a;
-  --page-bg: #08090d;
-  --surface: #11131a;
-  --surface-elevated: #191c26;
-  --surface-input: #191c26;
-  --text-primary: #f8fafc;
-  --text-secondary: #b7bdca;
-  --text-muted: #9298a8;
-  --border-color: #292d39;
-  --brand-purple: #9879f0;
-  --brand-teal: #31c7b9;
-  --brand-gradient: linear-gradient(110deg, #7655d9 0%, #20b6aa 100%);
-  --header-bg: rgba(8, 9, 13, .9);
-  --shadow-soft: 0 18px 50px rgba(0, 0, 0, .28);
+  --brand-purple: #918bff;
+  --brand-teal: #40d8c0;
+  --page-bg: #000000;
+  --surface: #111111;
+  --surface-elevated: #111111;
+  --surface-input: #111111;
+  --text-primary: #ffffff;
+  --text-secondary: #a1a1aa;
+  --border-color: #262626;
+  --on-primary: #000000;
+  --accent-ink: #40d8c0;
+  --danger: #ff8d9c;
+  --warning: #f2bd55;
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
+/* Names used by the sign-in screen styles. */
+:root,
+:root[data-theme] {
+  --purple: var(--brand-purple);
+  --purple-dark: var(--brand-purple);
+  --teal: var(--brand-teal);
+  --ink: var(--text-primary);
+  --muted: var(--text-secondary);
+  --line: var(--border-color);
+  --text-muted: var(--text-secondary);
 }
 
-html {
-  background: var(--page-bg);
-  scroll-behavior: smooth;
+/* Dashboard frame, landing page and chart colours. All are shades of the palette above. */
+:root,
+:root[data-theme='light'] {
+  --frame-bg: #111111;
+  --landing-bg: #f7f8fc;
+  --pill-light: #ffffff;
+  --chart-1: #635bdb;
+  --chart-2: #20bfa9;
+  --chart-other: #cfd2db;
+  --chart-grid: #eceef3;
 }
 
-body {
-  background: var(--page-bg);
-  color: var(--text-primary);
-  transition: background-color .2s ease, color .2s ease;
+:root[data-theme='dark'] {
+  --frame-bg: #000000;
+  --landing-bg: #000000;
+  --pill-light: #111111;
+  --chart-1: #918bff;
+  --chart-2: #2fa895;
+  --chart-other: #4b4b52;
+  --chart-grid: #1f1f1f;
 }
 
-button,
-input,
-textarea,
-select {
-  color: inherit;
-}
-
-.theme-toggle {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 0 12px;
-  border: 1px solid var(--border-color);
-  border-radius: 999px;
-  background: var(--surface-elevated);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 650;
-  cursor: pointer;
-  transition: background-color .2s ease, border-color .2s ease, color .2s ease;
-}
-
-.theme-toggle:hover {
-  border-color: var(--brand-purple);
-}
-
-.theme-toggle svg {
-  width: 17px;
-  height: 17px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.7;
-}
-
-.auth-shell {
-  border-color: var(--border-color);
-  background: var(--page-bg);
+/*
+ * A dark surface inside either theme: the dashboard frame, the floating black
+ * pills and the highlighted stat card. Everything inside uses the dark tokens.
+ */
+.on-frame {
+  color-scheme: dark;
+  --brand-purple: #918bff;
+  --brand-teal: #40d8c0;
+  --page-bg: #111111;
+  --surface: #262626;
+  --surface-elevated: #111111;
+  --surface-input: #111111;
+  --text-primary: #ffffff;
+  --text-secondary: #a1a1aa;
+  --border-color: #262626;
+  --on-primary: #000000;
+  --accent-ink: #40d8c0;
+  --danger: #ff8d9c;
+  --chart-1: #918bff;
   color: var(--text-primary);
 }
 
-.auth-shell::before {
-  background-image: radial-gradient(color-mix(in srgb, var(--brand-purple) 10%, transparent) .8px, transparent .8px);
+/* Signed-in pages: a plain page, a soft rounded shell on it, and white cards. */
+:root,
+:root[data-theme='light'] {
+  --shell-outer: #e5e7eb;
+  --shell: #f7f8fc;
+  --ink-card: #10182f;
+  --verified: #1d9bf0;
 }
 
-.auth-shell::after {
-  opacity: .25;
+:root[data-theme='dark'] {
+  --shell-outer: #000000;
+  --shell: #000000;
+  --ink-card: #111111;
+  --verified: #1d9bf0;
 }
 
-.auth-theme-control {
-  position: absolute;
-  z-index: 4;
-  top: 18px;
-  right: 18px;
-}
-
-.auth-brand {
-  gap: 0;
-  color: var(--text-primary);
-}
-
-.auth-brand .auth-brand-marks {
-  display: block;
-  width: 86px;
-  height: 73px;
-  margin: 0;
-}
-
-.auth-brand .auth-brand-marks img {
-  width: 86px;
-  height: 73px;
-  object-fit: contain;
-}
-
-.auth-brand > span:last-child {
-  margin-top: 2px;
-  color: var(--text-muted);
-  font-size: 8px;
-  font-weight: 750;
-  letter-spacing: .16em;
-}
-
-.auth-card {
-  border-color: var(--border-color);
-  background: transparent;
-  color: var(--text-primary);
-}
-
-.auth-heading h2,
-.section-title-row h3,
-.account-summary strong,
-.account-facts strong {
-  color: var(--text-primary);
-}
-
-.auth-heading p,
-.field-label,
-.field-hint,
-.option-hint,
-.auth-card-topline,
-.quiet-link,
-.auth-card-footer,
-.account-summary span:not(.role-pill),
-.account-facts span {
-  color: var(--text-secondary);
-}
-
-.input-wrap {
-  border-color: var(--border-color);
-  background: var(--surface-input);
-}
-
-.input-wrap:focus-within {
-  background: var(--surface-input);
-}
-
-.input-wrap input {
-  color: var(--text-primary);
-}
-
-.input-wrap input::placeholder {
-  color: var(--text-muted);
-}
-
-.auth-tabs {
-  border-color: var(--border-color);
-  background: var(--surface);
-}
-
-.auth-tab {
-  color: var(--text-secondary);
-}
-
-.auth-tab.active {
-  color: #fff;
-}
-
-.portal-badge {
-  border-color: color-mix(in srgb, var(--brand-teal) 26%, var(--border-color));
-  background: color-mix(in srgb, var(--brand-teal) 8%, var(--surface-elevated));
-  color: var(--brand-teal);
-}
-
-.shadcn-otp-slot {
-  border-color: var(--border-color);
-  background: var(--surface-input);
-  color: var(--text-primary);
-}
-
-.shadcn-otp-slot.otp-slot-active {
-  background: var(--surface-elevated);
-}
-
-.account-summary,
-.account-facts > div {
-  border-color: var(--border-color);
-  background: var(--surface);
-}
-
-.password-section {
-  border-color: var(--border-color);
-}
-
-.secondary-button {
-  border-color: var(--border-color);
-  background: var(--surface-elevated);
-  color: var(--text-primary);
-}
-
-.auth-card-topline .back-link {
-  color: var(--text-secondary);
-}
-
-.auth-card-topline .secure-label,
-.security-icon {
-  color: var(--brand-teal);
-}
-
-.text-link,
-.text-button,
-.auth-switch a,
-.admin-links a {
-  color: var(--brand-purple);
-}
-
-.auth-shell .eyebrow {
-  color: var(--brand-purple);
-}
-
-.form-divider span {
-  background: var(--border-color);
-}
-
-.form-divider em,
-.action-hint,
-.resend-row,
-.admin-links,
-.loading-panel {
-  color: var(--text-secondary);
-}
-
-.otp-expiration-track {
-  background: var(--border-color);
-}
-
-.google-setup-note code {
-  background: var(--surface);
-  color: var(--brand-purple);
-}
-
-.role-pill {
-  background: color-mix(in srgb, var(--brand-purple) 12%, var(--surface-elevated));
-  color: var(--brand-purple);
-}
-
-.role-pill.role-admin {
-  background: color-mix(in srgb, var(--brand-teal) 12%, var(--surface-elevated));
-  color: var(--brand-teal);
-}
-
-.status-dot.status-suspended,
-.status-dot.status-deleted {
-  background: #d75c68;
-}
-
-.status-dot.status-unknown {
-  background: var(--text-muted);
-}
-
-.password-toggle {
-  color: var(--text-muted);
-}
-
-.otp-expiration-topline,
-.otp-expiration-topline strong {
-  color: var(--text-secondary);
-}
-
-.auth-card-footer {
-  border-color: var(--border-color);
-}
-
-.account-actions .quiet-link {
-  color: var(--text-secondary);
-}
-
-@media (max-width: 520px) {
-  .auth-brand .auth-brand-marks,
-  .auth-brand .auth-brand-marks img {
-    width: 76px;
-    height: 66px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: .001s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .001s !important;
-  }
+:root[data-theme='light'] .app-shell {
+  --surface: #ffffff;
 }

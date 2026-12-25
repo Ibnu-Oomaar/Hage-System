@@ -1,19 +1,56 @@
-# React + Vite
+# HAGE frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+University and faculty guidance for students in Somaliland.
+React, Vite, React Router, Redux Toolkit, Axios and Tailwind CSS. JavaScript only.
 
-Currently, two official plugins are available:
+## Run it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Start the backend (port 4040).
+2. In this folder:
 
-## React Compiler
+```bash
+cp .env.example .env    # Windows: copy .env.example .env
+bun install             # or: npm install
+bun run dev             # or: npm run dev
+```
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+Open http://localhost:5173.
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+| Command | What it does |
+| --- | --- |
+| `bun run dev` | Development server |
+| `bun run build` | Production build into `dist/` |
+| `bun run preview` | Serve the build locally |
+| `bun run lint` | Check the code |
 
-## Expanding the Oxlint configuration
+In production the web server must send every path to `index.html`, so that links such as `/about` open.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Pages
+
+| Who | Pages |
+| --- | --- |
+| Everyone | `/`, `/about`, `/how-it-works`, `/universities`, `/features`, `/faq`, `/contact`, plus `/departments`, `/faculties`, `/guidance` |
+| Students | `/dashboard`, `/assessment`, `/recommendations`, `/compare`, `/saved-faculties`, `/career-advisors`, `/chat`, `/profile` |
+| Administrators | `/admin/login`, then `/admin/dashboard` and the management screens |
+
+Administrators and students sign in separately. An administrator can manage the whole catalog and all student
+accounts. A student can only see and change their own account.
+
+## Folders
+
+```
+src/
+  components/   shared pieces (layout, navigation, forms, feedback, dashboard, charts)
+  pages/        public, auth, user and admin screens
+  layouts/      the frame around each group of pages
+  redux/        admin, user and shared slices
+  services/     Axios instance and API calls
+  routes/       routes and access guards
+  constants/    settings and fixed lists
+  styles/       theme colours and global CSS
+```
+
+## Before you publish
+
+- Set `VITE_CONTACT_EMAIL` or `VITE_CONTACT_PHONE`; until then the Contact page says none is published.
+- Read `BACKEND_GAPS.md`. Some student features stay closed until the backend adds read-only routes.

@@ -6,7 +6,6 @@ import AppShell from '../components/navigation/AppShell.jsx'
 import { notify } from '../redux/shared/notificationSlice.js'
 import { userLogout } from '../redux/user/userAuthSlice.js'
 import { selectUserProfile, selectUserRequestStatus } from '../redux/user/userSelectors.js'
-import { setSessionHint } from '../utils/sessionHint.js'
 
 const GROUPS = [
   {
@@ -31,12 +30,20 @@ const GROUPS = [
   },
 ]
 
-const PROMO = {
-  title: 'Not sure where to start?',
-  text: 'Tell HAGE your interests and strengths and get faculty suggestions.',
-  to: '/guidance',
-  action: 'Open AI guidance',
-}
+const TABS = [
+  { to: '/dashboard', label: 'Overview' },
+  { to: '/assessment', label: 'Assessment' },
+  { to: '/recommendations', label: 'Recommendations' },
+  { to: '/compare', label: 'Compare' },
+  { to: '/saved-faculties', label: 'Saved' },
+  { to: '/chat', label: 'AI chat' },
+]
+
+// The icon rail: the student's own sections, then the university list.
+const RAIL = [
+  ...GROUPS[0].items.filter((item) => item.to !== '/profile'),
+  GROUPS[1].items[0],
+]
 
 export default function UserLayout() {
   const dispatch = useDispatch()
@@ -47,7 +54,6 @@ export default function UserLayout() {
   async function signOut() {
     try {
       await dispatch(userLogout()).unwrap()
-      setSessionHint('user', false)
       navigate('/login', { replace: true })
     } catch (error) {
       dispatch(notify(error.message || 'Could not sign out. Please try again.', 'error'))
@@ -57,10 +63,12 @@ export default function UserLayout() {
   return (
     <AppShell
       groups={GROUPS}
+      tabs={TABS}
+      rail={RAIL}
+      helpTo="/faq"
       homeTo="/dashboard"
       accountTo="/profile"
       role="Student, own account"
-      promo={PROMO}
       user={profile}
       onSignOut={signOut}
       signingOut={signingOut}

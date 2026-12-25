@@ -2,29 +2,35 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="./src/assets/logo.svg" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="description" content="Explore universities, faculties, and career guidance with HAGE." />
+    <meta name="description" content="HAGE helps students in Somaliland explore universities and faculties and choose what to study." />
     <script>
+      // Runs before the first paint so the page never flashes the wrong theme.
+      // Anything other than a saved "light" or "dark" follows the device.
       (() => {
-        let preference
+        let saved
         try {
-          const saved = localStorage.getItem('hage-theme')
-          if (saved === 'light' || saved === 'dark') preference = saved
+          saved = localStorage.getItem('hage-theme')
         } catch (error) {
           console.error('Could not read the HAGE theme preference.', error)
         }
-        const theme = preference
-          || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        const theme = saved === 'light' || saved === 'dark'
+          ? saved
+          : (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
         document.documentElement.dataset.theme = theme
         document.querySelector('meta[name="theme-color"]')
-          ?.setAttribute('content', theme === 'dark' ? '#08090d' : '#ffffff')
+          ?.setAttribute('content', theme === 'dark' ? '#000000' : '#ffffff')
       })()
     </script>
+    <style>
+      html { background: #ffffff; }
+      html[data-theme='dark'] { background: #000000; color-scheme: dark; }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
     <title>HAGE</title>
   </head>
   <body>

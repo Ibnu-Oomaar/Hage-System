@@ -8,22 +8,19 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { ErrorState } from '../components/feedback/States.jsx'
 import { LoadingBlock } from '../components/feedback/Spinner.jsx'
 import { getAdminProfile } from '../redux/admin/adminProfileSlice.js'
-import { selectAdminSession } from '../redux/admin/adminSelectors.js'
 import { getUserProfile } from '../redux/user/userProfileSlice.js'
-import { selectUserSession } from '../redux/user/userSelectors.js'
 import { hasSessionHint } from '../utils/sessionHint.js'
 
 const AUDIENCES = {
-  user: { slice: 'userProfile', selectSession: selectUserSession, load: getUserProfile, login: '/login', home: '/dashboard' },
-  admin: { slice: 'adminProfile', selectSession: selectAdminSession, load: getAdminProfile, login: '/admin/login', home: '/admin/dashboard' },
+  user: { slice: 'userProfile', load: getUserProfile, login: '/login', home: '/dashboard' },
+  admin: { slice: 'adminProfile', load: getAdminProfile, login: '/admin/login', home: '/admin/dashboard' },
 }
 
 export function RequireSession({ audience }) {
   const config = AUDIENCES[audience]
   const dispatch = useDispatch()
   const location = useLocation()
-  const sessionStatus = useSelector(config.selectSession)
-  const error = useSelector((state) => state[config.slice].error)
+  const { sessionStatus, sessionNotice, signedOutByUser, error } = useSelector((state) => state[config.slice])
 
   useEffect(() => {
     if (sessionStatus === 'unknown') dispatch(config.load())
@@ -40,7 +37,10 @@ export function RequireSession({ audience }) {
     )
   }
   if (sessionStatus === 'anonymous') {
-    return <Navigate to={config.login} replace state={{ from: location, notice: 'Sign in to continue.' }} />
+    const state = signedOutByUser
+      ? { notice: sessionNotice }
+      : { from: location, notice: sessionNotice || 'Sign in to continue.' }
+    return <Navigate to={config.login} replace state={state} />
   }
   return <Outlet />
 }
@@ -50,15 +50,12 @@ export function GuestOnly({ audience }) {
   const config = AUDIENCES[audience]
   const dispatch = useDispatch()
   const location = useLocation()
-  const sessionStatus = useSelector(config.selectSession)
+  const sessionStatus = useSelector((state) => state[config.slice].sessionStatus)
 
   useEffect(() => {
     if (sessionStatus === 'unknown' && hasSessionHint(audience)) dispatch(config.load())
   }, [audience, config, dispatch, sessionStatus])
 
-  if (sessionStatus === 'checking') {
-    return <LoadingBlock className="min-h-screen" label="Checking your session…" />
-  }
   if (sessionStatus === 'authenticated') {
     return <Navigate to={location.state?.from?.pathname || config.home} replace />
   }

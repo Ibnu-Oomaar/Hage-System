@@ -2,7 +2,9 @@ import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useParams } from 'react-router-dom'
 import { DepartmentCard } from '../../components/catalog/Cards.jsx'
+import CompareBar from '../../components/catalog/CompareBar.jsx'
 import DetailFrame from '../../components/catalog/DetailFrame.jsx'
+import UniversityFaculties from '../../components/catalog/UniversityFaculties.jsx'
 import Card from '../../components/common/Card.jsx'
 import RemoteImage from '../../components/common/RemoteImage.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
@@ -103,6 +105,11 @@ export default function UniversityDetailsPage() {
               </div>
             </section>
           )}
+
+          {departmentsEnabled && isCatalogEnabled('faculties') && optionsStatus === 'succeeded' && departments.length > 0 && (
+            <UniversityFaculties key={university._id} departments={departments} />
+          )}
+          <CompareBar />
         </article>
       )}
     </DetailFrame>

@@ -20,6 +20,7 @@ import {
   adminResetPassword,
   adminVerifyEmail,
   adminResendVerification,
+  clearAdminAuthError,
 } from '../../redux/admin/adminAuthSlice.js'
 import {
   selectAdminAuthError,
@@ -28,6 +29,7 @@ import {
   selectAdminVerificationCooldownUntil,
 } from '../../redux/admin/adminSelectors.js'
 import {
+  clearUserAuthError,
   clearUserAuthFeedback,
   userForgotPassword,
   userGoogleLogin,
@@ -47,7 +49,6 @@ import {
 } from '../../redux/user/userSelectors.js'
 import { useDispatch, useSelector } from 'react-redux'
 import { gmailError } from '../../utils/validators.js'
-import { setSessionHint } from '../../utils/sessionHint.js'
 
 const GOOGLE_ENABLED = Boolean(import.meta.env.VITE_GOOGLE_CLIENT_ID)
 
@@ -112,7 +113,6 @@ export function UserLoginPage() {
   const handleGoogleCredential = useCallback(async (credential) => {
     try {
       await dispatch(userGoogleLogin({ credential })).unwrap()
-      setSessionHint('user', true)
       navigate(destination, { replace: true })
     } catch {
       // The rejected action is shown from Redux state.
@@ -123,7 +123,6 @@ export function UserLoginPage() {
     event.preventDefault()
     try {
       await dispatch(userLogin({ email, password })).unwrap()
-      setSessionHint('user', true)
       navigate(destination, { replace: true })
     } catch (requestError) {
       if (requestError?.requiresEmailVerification) {
@@ -191,7 +190,6 @@ export function UserRegisterPage() {
   const handleGoogleCredential = useCallback(async (credential) => {
     try {
       await dispatch(userGoogleLogin({ credential })).unwrap()
-      setSessionHint('user', true)
       navigate('/dashboard')
     } catch {
       // The rejected action is shown from Redux state.
@@ -307,7 +305,7 @@ function VerificationPage({ admin }) {
   const [code, setCode] = useState('')
   // null means no code was just sent from here, so there is nothing to count down.
   const [expiresIn, setExpiresIn] = useState(location.state?.codeSent ? 120 : null)
-  useClearFeedback(admin ? clearAdminAuthFeedback : clearUserAuthFeedback)
+  useClearFeedback(admin ? clearAdminAuthError : clearUserAuthError)
 
   useEffect(() => {
     if (expiresIn === null || expiresIn <= 0) return undefined
@@ -471,7 +469,7 @@ export function UserResetPasswordPage() {
   // page appears. This keeps the first step from flashing back in between.
   const [finishing, setFinishing] = useState(false)
   const verified = Boolean(resetToken) || finishing
-  useClearFeedback(clearUserAuthFeedback)
+  useClearFeedback(clearUserAuthError)
 
   async function handleVerify(event) {
     event.preventDefault()
@@ -574,7 +572,7 @@ export function AdminResetPasswordPage() {
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [formError, setFormError] = useState('')
-  useClearFeedback(clearAdminAuthFeedback)
+  useClearFeedback(clearAdminAuthError)
 
   async function handleSubmit(event) {
     event.preventDefault()
@@ -657,7 +655,6 @@ export function AdminLoginPage() {
     event.preventDefault()
     try {
       await dispatch(adminLogin({ email, password })).unwrap()
-      setSessionHint('admin', true)
       navigate(location.state?.from?.pathname || '/admin/dashboard', { replace: true })
     } catch {
       // The rejected action is shown from Redux state.

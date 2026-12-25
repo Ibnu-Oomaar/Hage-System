@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
+import CompareBar from '../../components/catalog/CompareBar.jsx'
 import DetailFrame from '../../components/catalog/DetailFrame.jsx'
 import FacultyActions from '../../components/catalog/FacultyActions.jsx'
 import Button from '../../components/common/Button.jsx'
@@ -130,6 +131,7 @@ function Faculty({ faculty }) {
       </div>
 
       {isCatalogEnabled('careerPaths') && <CareerPaths key={faculty._id} facultyId={faculty._id} />}
+      <CompareBar />
     </article>
   )
 }

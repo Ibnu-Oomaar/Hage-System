@@ -1,12 +1,17 @@
 import { StatusBadge } from './Badge.jsx'
 import Badge from './Badge.jsx'
 import Card, { CardTitle } from './Card.jsx'
+import VerifiedTick from './VerifiedTick.jsx'
 import { formatDate, humanize } from '../../utils/format.js'
 
 export default function AccountDetails({ account, extra = [], note }) {
   const name = [account?.firstName, account?.lastName].filter(Boolean).join(' ')
   const rows = [
-    ['Name', name],
+    ['Name', name && (
+      <>
+        {name} <VerifiedTick show={account?.isEmailVerified} />
+      </>
+    )],
     ['Email', account?.email],
     ['Phone', account?.phone],
     ...extra,

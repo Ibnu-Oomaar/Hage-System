@@ -1,5 +1,6 @@
 import ResourceManager from '../../components/admin/ResourceManager.jsx'
 import Badge, { StatusBadge } from '../../components/common/Badge.jsx'
+import VerifiedTick from '../../components/common/VerifiedTick.jsx'
 import { AUTH_PROVIDERS, USER_STATUSES } from '../../constants/options.js'
 import { adminUsers } from '../../redux/admin/userManagementSlice.js'
 import { formatDate, formatDateTime, humanize } from '../../utils/format.js'
@@ -32,7 +33,11 @@ const details = (item) => [
 ]
 
 const COLUMNS = [
-  { header: 'Student', cell: (item) => <span className="font-medium">{fullName(item)}</span> },
+  { header: 'Student', cell: (item) => (
+    <span className="font-medium">
+      {fullName(item)} <VerifiedTick show={item.isEmailVerified} />
+    </span>
+  ) },
   { header: 'Email', cell: (item) => <span className="break-all">{item.email}</span> },
   { header: 'Verified', cell: (item) => <Badge tone={item.isEmailVerified ? 'success' : 'warning'}>{item.isEmailVerified ? 'Yes' : 'No'}</Badge> },
   { header: 'Joined', cell: (item) => formatDate(item.createdAt) },

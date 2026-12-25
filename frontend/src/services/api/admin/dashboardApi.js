@@ -23,6 +23,7 @@ const RESOURCES = {
     lastName: item.lastName,
     email: item.email,
     status: item.status,
+    isEmailVerified: item.isEmailVerified,
     createdAt: item.createdAt,
   })],
   universities: [universityApi, (item) => ({
@@ -32,16 +33,24 @@ const RESOURCES = {
     status: item.status,
     createdAt: item.createdAt,
   })],
-  departments: [departmentApi, (item) => ({ _id: item._id, university: idOf(item.university), createdAt: item.createdAt })],
+  departments: [departmentApi, (item) => ({
+    _id: item._id,
+    name: item.name,
+    status: item.status,
+    university: idOf(item.university),
+    createdAt: item.createdAt,
+  })],
   faculties: [facultyApi, (item) => ({
     _id: item._id,
+    name: item.name,
+    status: item.status,
     university: idOf(item.department?.university),
     universityName: item.department?.university?.name,
     createdAt: item.createdAt,
   })],
-  careerPaths: [careerPathApi, (item) => ({ _id: item._id, createdAt: item.createdAt })],
-  questions: [assessmentQuestionApi, (item) => ({ _id: item._id, createdAt: item.createdAt })],
-  advisors: [advisorApi, (item) => ({ _id: item._id, createdAt: item.createdAt })],
+  careerPaths: [careerPathApi, (item) => ({ _id: item._id, name: item.title, status: item.status, createdAt: item.createdAt })],
+  questions: [assessmentQuestionApi, (item) => ({ _id: item._id, name: item.question, status: item.status, createdAt: item.createdAt })],
+  advisors: [advisorApi, (item) => ({ _id: item._id, name: item.fullName, status: item.status, createdAt: item.createdAt })],
 }
 
 /** Every record (newest first, up to PAGE * MAX_PAGES) and the exact counts. */

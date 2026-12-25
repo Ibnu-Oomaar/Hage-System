@@ -1,12 +1,12 @@
 # Backend gaps and issues
 
-The public read-only catalog routes for universities, departments, faculties and career advisors are available at `/api/catalog/*`.
-Remaining read-only routes are for you to decide on.
+The frontend work did not change the backend. These are for you to decide on.
 
 ## Missing read-only routes for students
 
-Career paths and assessment questions are still only served under `/api/admin/*`. Until public or
-student routes exist, students cannot take the assessment (so there are no assessment-based recommendations to compare).
+Universities, departments, faculties, career paths, career advisors and assessment questions are only served
+under `/api/admin/*`. Until public or student routes exist, visitors cannot browse the catalog and students cannot
+take the assessment (so there are no recommendations to compare either).
 
 For each new route:
 
@@ -14,7 +14,7 @@ For each new route:
 - return only `ACTIVE` records,
 - leave out `createdBy` and other internal fields,
 - for assessment questions, leave out each option's `score`,
-- then add the matching `VITE_..._ENDPOINT` variable in `.env`.
+- then set the matching `VITE_..._ENDPOINT` variable in `.env`.
 
 ## Issues noticed while reading the backend
 

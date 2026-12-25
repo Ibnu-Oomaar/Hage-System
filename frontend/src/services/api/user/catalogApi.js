@@ -1,6 +1,6 @@
 /*
- * Read-only catalog requests. Universities, departments and faculties use the
- * public routes; other catalog endpoints remain opt-in until implemented.
+ * Read-only catalog requests. Every endpoint here is opt-in (see
+ * constants/catalog.js) because the backend does not provide them yet.
  */
 import { CATALOG_ENDPOINTS } from '../../../constants/catalog.js'
 import { send } from '../axiosInstance.js'
@@ -76,4 +76,12 @@ export async function fetchCareerPaths(facultyId) {
     params: { faculty: facultyId, status: 'ACTIVE', limit: 100 },
   })
   return body.data.careerPaths
+}
+
+export async function fetchAssessmentQuestions() {
+  const body = await send({
+    url: endpoint('assessmentQuestions'),
+    params: { status: 'ACTIVE', limit: 100 },
+  })
+  return body.data.assessmentQuestions
 }

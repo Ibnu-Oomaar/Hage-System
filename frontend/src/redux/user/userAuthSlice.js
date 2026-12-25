@@ -1,84 +1,46 @@
-import {createAsyncThunk, createSlice} from '@reduxjs/toolkit'
+import { createAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { userAuthApi } from '../../services/api/user/authApi.js'
+import { toApiError } from '../../services/helpers/apiError.js'
+import { setSessionHint } from '../../utils/sessionHint.js'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:4040').replace(/\/+$/, '')
-const USER_AUTH_URL = `${API_BASE_URL}/api/user/auth`
+/** Dispatched when a protected student request answers 401. */
+export const userSessionExpired = createAction('userAuth/sessionExpired')
 
-async function request(path, { method = 'GET', body, signal } = {}) {
-  const response = await fetch(`${USER_AUTH_URL}${path}`, {
-    method,
-    credentials: 'include',
-    signal,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
+function cooldownFrom(error, useVerificationCooldown) {
+  if (error.remainingSeconds > 0) return Date.now() + error.remainingSeconds * 1000
+  if (useVerificationCooldown && error.status === 429) return Date.now() + 60_000
+  return null
+}
+
+const authThunk = (type, request, { verificationCooldown = false, onSuccess } = {}) =>
+  createAsyncThunk(type, async (body, { rejectWithValue, signal }) => {
+    try {
+      const result = await request(body, { signal })
+      onSuccess?.()
+      return verificationCooldown ? { ...result, cooldownUntil: Date.now() + 60_000 } : result
+    } catch (error) {
+      const apiError = toApiError(error)
+      return rejectWithValue({ ...apiError, cooldownUntil: cooldownFrom(apiError, verificationCooldown) })
+    }
   })
 
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok || data?.isSuccess === false) {
-    const error = new Error(data?.message || 'The request could not be completed.')
-    error.status = response.status
-    error.details = data
-    throw error
-  }
-  return data
-}
+const signedIn = () => setSessionHint('user', true)
 
-function apiError(error, useVerificationCooldown = false) {
-  if (error?.status) {
-    const remainingSeconds = error.details?.remainingSeconds
-    return {
-      ...error.details,
-      message: error.message,
-      status: error.status,
-      cooldownUntil: remainingSeconds > 0
-        ? Date.now() + remainingSeconds * 1000
-        : useVerificationCooldown && error.status === 429
-          ? Date.now() + 60_000
-          : null,
-    }
-  }
-  return {
-    message: error?.name === 'TypeError'
-      ? 'Could not reach HAGE. Check the API URL and make sure the backend is running.'
-      : error?.message || 'The request could not be completed.',
-  }
-}
-
-const post = (path, { verificationCooldown = false } = {}) => async (body, { rejectWithValue, signal }) => {
-  try {
-    const result = await request(path, { method: 'POST', body, signal })
-    return verificationCooldown
-      ? { ...result, cooldownUntil: Date.now() + 60_000 }
-      : result
-  } catch (error) {
-    return rejectWithValue(apiError(error, verificationCooldown))
-  }
-}
-
-export const userRegister = createAsyncThunk(
-  'userAuth/register',
-  post('/register', { verificationCooldown: true }),
-)
-export const userVerifyEmail = createAsyncThunk('userAuth/verifyEmail', post('/verify-email'))
-export const userResendVerificationCode = createAsyncThunk(
-  'userAuth/resendVerification',
-  post('/resend-verification-code', { verificationCooldown: true }),
-)
-export const userLogin = createAsyncThunk('userAuth/login', post('/login'))
-export const userGoogleLogin = createAsyncThunk('userAuth/googleLogin', post('/google-login'))
-export const userForgotPassword = createAsyncThunk('userAuth/forgotPassword', post('/forgot-password'))
-export const userVerifyResetCode = createAsyncThunk('userAuth/verifyResetCode', post('/verify-reset-code'))
-export const userResetPassword = createAsyncThunk('userAuth/resetPassword', post('/reset-password'))
-
-export const userLogout = createAsyncThunk('userAuth/logout', async (_, { rejectWithValue, signal }) => {
-  try {
-    return await request('/logout', { method: 'POST', signal })
-  } catch (error) {
-    return rejectWithValue(apiError(error))
-  }
+export const userRegister = authThunk('userAuth/register', userAuthApi.register, { verificationCooldown: true })
+export const userVerifyEmail = authThunk('userAuth/verifyEmail', userAuthApi.verifyEmail)
+export const userResendVerificationCode = authThunk('userAuth/resendVerification', userAuthApi.resendVerification, {
+  verificationCooldown: true,
+})
+export const userLogin = authThunk('userAuth/login', userAuthApi.login, { onSuccess: signedIn })
+export const userGoogleLogin = authThunk('userAuth/googleLogin', userAuthApi.googleLogin, { onSuccess: signedIn })
+export const userForgotPassword = authThunk('userAuth/forgotPassword', userAuthApi.forgotPassword)
+export const userVerifyResetCode = authThunk('userAuth/verifyResetCode', userAuthApi.verifyResetCode)
+export const userResetPassword = authThunk('userAuth/resetPassword', userAuthApi.resetPassword)
+export const userLogout = authThunk('userAuth/logout', (_, options) => userAuthApi.logout({}, options), {
+  onSuccess: () => setSessionHint('user', false),
 })
 
 const initialState = {
-  isAuthenticated: false,
   resetToken: null,
   verificationCooldownUntil: null,
   requests: {},
@@ -90,6 +52,9 @@ const userAuthSlice = createSlice({
   name: 'userAuth',
   initialState,
   reducers: {
+    clearUserAuthError(state) {
+      state.error = null
+    },
     clearUserAuthFeedback(state) {
       state.error = null
       state.notice = null
@@ -119,28 +84,16 @@ const userAuthSlice = createSlice({
         })
     }
 
-    addRequest(userRegister, 'userRegister', (state, action) => {
+    const setCooldown = (state, action) => {
       state.verificationCooldownUntil = action.payload?.cooldownUntil || null
-    })
+    }
+
+    addRequest(userRegister, 'userRegister', setCooldown)
     addRequest(userVerifyEmail, 'userVerifyEmail')
-    addRequest(
-      userResendVerificationCode,
-      'userResendVerificationCode',
-      (state, action) => {
-        state.verificationCooldownUntil = action.payload?.cooldownUntil || null
-      },
-      (state, action) => {
-        state.verificationCooldownUntil = action.payload?.cooldownUntil || null
-      },
-    )
-    addRequest(userLogin, 'userLogin', (state) => {
-      state.isAuthenticated = true
-    })
-    addRequest(userGoogleLogin, 'userGoogleLogin', (state) => {
-      state.isAuthenticated = true
-    })
+    addRequest(userResendVerificationCode, 'userResendVerificationCode', setCooldown, setCooldown)
+    addRequest(userLogin, 'userLogin')
+    addRequest(userGoogleLogin, 'userGoogleLogin')
     addRequest(userLogout, 'userLogout', (state) => {
-      state.isAuthenticated = false
       state.resetToken = null
       state.verificationCooldownUntil = null
     })
@@ -154,5 +107,5 @@ const userAuthSlice = createSlice({
   },
 })
 
-export const { clearUserAuthFeedback, clearUserResetToken } = userAuthSlice.actions
+export const { clearUserAuthError, clearUserAuthFeedback, clearUserResetToken } = userAuthSlice.actions
 export default userAuthSlice.reducer

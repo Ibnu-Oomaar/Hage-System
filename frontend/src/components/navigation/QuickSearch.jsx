@@ -6,7 +6,7 @@ import Icon from '../common/Icon.jsx'
  * Finds a page by name, or sends the typed text to a list page's own search.
  * `pages` are { to, label }; `scopes` are lists that accept `?search=`.
  */
-export default function QuickSearch({ pages, scopes = [] }) {
+export default function QuickSearch({ pages, scopes = [], autoFocus = false }) {
   const navigate = useNavigate()
   const listId = useId()
   const [query, setQuery] = useState('')
@@ -54,6 +54,7 @@ export default function QuickSearch({ pages, scopes = [] }) {
       <input
         type="text"
         role="combobox"
+        autoFocus={autoFocus}
         aria-label={scopes.length ? 'Search HAGE' : 'Find a page'}
         aria-expanded={open}
         aria-controls={listId}
@@ -77,7 +78,7 @@ export default function QuickSearch({ pages, scopes = [] }) {
           id={listId}
           role="listbox"
           aria-label="Suggestions"
-          className="on-frame absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-2xl border border-line bg-raised p-1.5 shadow-xl"
+          className="absolute left-0 right-0 top-12 z-40 max-h-80 overflow-y-auto rounded-2xl border border-line bg-raised p-1.5 shadow-xl"
         >
           {options.length === 0 && <li className="px-3 py-2 text-sm text-muted">No page has that name.</li>}
           {options.map((option, index) => (

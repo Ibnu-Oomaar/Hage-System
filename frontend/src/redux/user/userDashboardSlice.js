@@ -17,7 +17,7 @@ export const loadDashboard = createApiThunk('userDashboard/load', async () => {
   const [assessments, recommendations, saved, conversations] = await Promise.all([
     settle(assessmentApi.list({ limit: 100 })),
     settle(recommendationApi.list({ limit: 100 })),
-    settle(savedFacultyApi.list({ limit: 5 })),
+    settle(savedFacultyApi.list({ limit: 100 })),
     settle(chatApi.list()),
   ])
   return { assessments, recommendations, saved, conversations }

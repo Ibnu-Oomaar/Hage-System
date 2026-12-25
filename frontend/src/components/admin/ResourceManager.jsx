@@ -71,7 +71,6 @@ export default function ResourceManager({
   transform,
   details,
   canCreate = true,
-  headerContent,
 }) {
   useDocumentTitle(title)
   const dispatch = useDispatch()
@@ -120,9 +119,7 @@ export default function ResourceManager({
 
   return (
     <>
-      <PageHeader title={title} description={description} actions={createButton}>
-        {headerContent}
-      </PageHeader>
+      <PageHeader title={title} description={description} actions={createButton} />
 
       {(searchLabel || filters.length > 0) && (
         <div className="mb-4 flex flex-wrap gap-3">

@@ -4,14 +4,6 @@ import { cleanParams, paginationOf } from '../../helpers/params.js'
 const BASE = '/api/admin/assessment-questions'
 
 export const assessmentQuestionApi = {
-  async getSettings() {
-    const body = await send({ url: `${BASE}/settings/current` })
-    return body.data
-  },
-  async updateSettings(data) {
-    const body = await send({ method: 'patch', url: `${BASE}/settings/current`, data })
-    return body.data
-  },
   async list(params) {
     const body = await send({ url: BASE, params: cleanParams(params) })
     return { items: body.data.assessmentQuestions, pagination: paginationOf(body.pagination) }

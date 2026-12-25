@@ -1,73 +1,45 @@
-import {createAsyncThunk, createSlice} from '@reduxjs/toolkit'
+import { createAction, createAsyncThunk, createSlice } from '@reduxjs/toolkit'
+import { adminAuthApi } from '../../services/api/admin/authApi.js'
+import { toApiError } from '../../services/helpers/apiError.js'
+import { setSessionHint } from '../../utils/sessionHint.js'
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:4040').replace(/\/+$/, '')
-const ADMIN_AUTH_URL = `${API_BASE_URL}/api/admin/auth`
+/** Dispatched when a protected admin request answers 401. */
+export const adminSessionExpired = createAction('adminAuth/sessionExpired')
 
-async function request(path, { method = 'GET', body, signal } = {}) {
-  const response = await fetch(`${ADMIN_AUTH_URL}${path}`, {
-    method,
-    credentials: 'include',
-    signal,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok || data?.isSuccess === false) {
-    const error = new Error(data?.message || 'The request could not be completed.')
-    error.status = response.status
-    error.details = data
-    throw error
-  }
-  return data
-}
-
-function apiError(error, useVerificationCooldown = false) {
-  if (error?.status) {
-    return {
-      ...error.details,
-      message: error.message,
-      status: error.status,
-      cooldownUntil: useVerificationCooldown && error.status === 429
-        ? Date.now() + 60_000
-        : null,
+const authThunk = (type, request, onSuccess) =>
+  createAsyncThunk(type, async (body, { rejectWithValue, signal }) => {
+    try {
+      const result = await request(body, { signal })
+      onSuccess?.()
+      return result
+    } catch (error) {
+      return rejectWithValue(toApiError(error))
     }
-  }
-  return {
-    message: error?.name === 'TypeError'
-      ? 'Could not reach HAGE. Check the API URL and make sure the backend is running.'
-      : error?.message || 'The request could not be completed.',
-  }
-}
+  })
 
-const post = (path) => (body, { rejectWithValue, signal }) =>
-  request(path, { method: 'POST', body, signal }).catch((error) => rejectWithValue(apiError(error)))
-
-export const adminLogin = createAsyncThunk('adminAuth/login', post('/login'))
-export const adminForgotPassword = createAsyncThunk('adminAuth/forgotPassword', post('/forgot-password'))
-export const adminResetPassword = createAsyncThunk('adminAuth/resetPassword', post('/reset-password'))
-export const adminVerifyEmail = createAsyncThunk('adminAuth/verifyEmail', post('/verify-email'))
+export const adminLogin = authThunk('adminAuth/login', adminAuthApi.login, () => setSessionHint('admin', true))
+export const adminForgotPassword = authThunk('adminAuth/forgotPassword', adminAuthApi.forgotPassword)
+export const adminResetPassword = authThunk('adminAuth/resetPassword', adminAuthApi.resetPassword)
+export const adminVerifyEmail = authThunk('adminAuth/verifyEmail', adminAuthApi.verifyEmail)
+export const adminLogout = authThunk(
+  'adminAuth/logout',
+  (_, options) => adminAuthApi.logout({}, options),
+  () => setSessionHint('admin', false),
+)
 export const adminResendVerification = createAsyncThunk(
   'adminAuth/resendVerification',
   async (body, { rejectWithValue, signal }) => {
     try {
-      const result = await request('/resend-verification', { method: 'POST', body, signal })
+      const result = await adminAuthApi.resendVerification(body, { signal })
       return { ...result, cooldownUntil: Date.now() + 60_000 }
     } catch (error) {
-      return rejectWithValue(apiError(error, true))
+      const apiError = toApiError(error)
+      return rejectWithValue({ ...apiError, cooldownUntil: apiError.status === 429 ? Date.now() + 60_000 : null })
     }
   },
 )
 
-export const adminLogout = createAsyncThunk('adminAuth/logout', async (_, { rejectWithValue, signal }) => {
-  try {
-    return await request('/logout', { method: 'POST', signal })
-  } catch (error) {
-    return rejectWithValue(apiError(error))
-  }
-})
-
 const initialState = {
-  isAuthenticated: false,
   verificationCooldownUntil: null,
   requests: {},
   error: null,
@@ -78,6 +50,9 @@ const adminAuthSlice = createSlice({
   name: 'adminAuth',
   initialState,
   reducers: {
+    clearAdminAuthError(state) {
+      state.error = null
+    },
     clearAdminAuthFeedback(state) {
       state.error = null
       state.notice = null
@@ -104,28 +79,20 @@ const adminAuthSlice = createSlice({
         })
     }
 
-    addRequest(adminLogin, 'adminLogin', (state) => {
-      state.isAuthenticated = true
-    })
+    const setCooldown = (state, action) => {
+      state.verificationCooldownUntil = action.payload?.cooldownUntil || null
+    }
+
+    addRequest(adminLogin, 'adminLogin')
     addRequest(adminLogout, 'adminLogout', (state) => {
-      state.isAuthenticated = false
       state.verificationCooldownUntil = null
     })
     addRequest(adminForgotPassword, 'adminForgotPassword')
     addRequest(adminResetPassword, 'adminResetPassword')
     addRequest(adminVerifyEmail, 'adminVerifyEmail')
-    addRequest(
-      adminResendVerification,
-      'adminResendVerification',
-      (state, action) => {
-        state.verificationCooldownUntil = action.payload?.cooldownUntil || null
-      },
-      (state, action) => {
-        state.verificationCooldownUntil = action.payload?.cooldownUntil || null
-      },
-    )
+    addRequest(adminResendVerification, 'adminResendVerification', setCooldown, setCooldown)
   },
 })
 
-export const { clearAdminAuthFeedback } = adminAuthSlice.actions
+export const { clearAdminAuthError, clearAdminAuthFeedback } = adminAuthSlice.actions
 export default adminAuthSlice.reducer

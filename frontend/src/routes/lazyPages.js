@@ -26,7 +26,6 @@ export const AdminDepartments = lazy(() => import('../pages/admin/DepartmentsPag
 export const AdminFaculties = lazy(() => import('../pages/admin/FacultiesPage.jsx'))
 export const AdminCareerPaths = lazy(() => import('../pages/admin/CareerPathsPage.jsx'))
 export const AdminQuestions = lazy(() => import('../pages/admin/QuestionsPage.jsx'))
-export const AdminReports = lazy(() => import('../pages/admin/ReportsPage.jsx'))
 export const AdminAdvisors = lazy(() => import('../pages/admin/AdvisorsPage.jsx'))
 export const AdminUsers = lazy(() => import('../pages/admin/UsersPage.jsx'))
 export const AdminAccount = lazy(() => import('../pages/admin/AccountPage.jsx'))

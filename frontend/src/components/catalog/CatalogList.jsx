@@ -29,6 +29,7 @@ export default function CatalogList({
   parent,
   renderItem,
   intro,
+  footer,
 }) {
   useDocumentTitle(title)
   const dispatch = useDispatch()
@@ -132,6 +133,7 @@ export default function CatalogList({
         </div>
       )}
       {body}
+      {footer}
     </div>
   )
 }

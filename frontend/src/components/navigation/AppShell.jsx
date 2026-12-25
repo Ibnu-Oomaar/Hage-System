@@ -1,79 +1,60 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { formatDate } from '../../utils/format.js'
 import BrandLogo from '../common/BrandLogo.jsx'
-import Button from '../common/Button.jsx'
 import Icon from '../common/Icon.jsx'
+import VerifiedTick from '../common/VerifiedTick.jsx'
+import { nameOf } from '../../utils/person.js'
+import ProfileMenu, { Avatar } from './ProfileMenu.jsx'
 import QuickSearch from './QuickSearch.jsx'
 import ThemeSelector from './ThemeSelector.jsx'
 
-const linkClass = ({ isActive }) =>
-  `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
-    isActive ? 'bg-card text-ink [&>svg]:text-primary' : 'text-muted hover:bg-card hover:text-ink'
+const roundButton = 'flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-shell hover:text-ink'
+
+const tabClass = ({ isActive }) =>
+  `block whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-medium transition-colors ${
+    isActive ? 'bg-ink text-page' : 'text-muted hover:text-ink'
   }`
 
-const nameOf = (user) => [user?.firstName, user?.lastName].filter(Boolean).join(' ')
-const initialsOf = (user) => `${user?.firstName?.[0] || ''}${user?.lastName?.[0] || ''}`.toUpperCase() || '?'
+const railClass = ({ isActive }) =>
+  `flex size-11 items-center justify-center rounded-full transition-colors ${
+    isActive ? 'bg-ink text-page' : 'text-muted hover:bg-shell hover:text-ink'
+  }`
 
-function UserChip({ user, role, to, onClick }) {
+const drawerClass = ({ isActive }) =>
+  `flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium ${
+    isActive ? 'bg-ink text-page' : 'text-muted hover:text-ink'
+  }`
+
+/* The floating pills down the left side: theme, sections, then help and sign out. */
+function Rail({ items, helpTo, onSignOut, signingOut }) {
   return (
-    <Link to={to} className="flex min-w-0 items-center gap-2.5 rounded-full" onClick={onClick}>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-card text-sm font-semibold" aria-hidden="true">
-        {initialsOf(user)}
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="block truncate text-sm font-semibold">{nameOf(user) || 'Signed in'}</span>
-        <span className="block text-xs text-muted">{role}</span>
-      </span>
-    </Link>
-  )
-}
-
-function Sidebar({ groups, homeTo, promo, onSignOut, signingOut, onNavigate, children }) {
-  return (
-    <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
-      <Link to={homeTo} aria-label="HAGE home" className="w-fit px-1" onClick={onNavigate}>
-        <BrandLogo height={52} />
-      </Link>
-
-      <nav aria-label="Section" className="flex-1 space-y-4">
-        {groups.map((group) => (
-          <div key={group.label || 'main'}>
-            {group.label && <p className="mb-1 px-3 text-xs font-medium text-muted">{group.label}</p>}
-            <ul className="space-y-0.5">
-              {group.items.map((item) => (
-                <li key={item.to}>
-                  <NavLink to={item.to} end={item.end} className={linkClass} onClick={onNavigate}>
-                    <Icon name={item.icon} />
-                    {item.label}
-                  </NavLink>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+    <aside className="sticky top-4 hidden max-h-[calc(100vh-2rem)] shrink-0 flex-col items-center gap-4 self-start overflow-y-auto lg:flex">
+      <ThemeSelector className="!flex-col !border-0 !p-1.5 [&_label]:size-9 [&_label]:justify-center [&_label]:!p-0" />
+      <nav aria-label="Section" className="rounded-full bg-card p-1.5">
+        <ul className="space-y-1">
+          {items.map((item) => (
+            <li key={item.to}>
+              <NavLink to={item.to} end={item.end} className={railClass} aria-label={item.label} title={item.label}>
+                <Icon name={item.icon} />
+              </NavLink>
+            </li>
+          ))}
+        </ul>
       </nav>
-
-      {promo && (
-        <div className="shrink-0 rounded-2xl border border-line p-4">
-          <p className="text-sm font-semibold">{promo.title}</p>
-          <p className="mt-1 text-xs leading-5 text-muted">{promo.text}</p>
-          <Button to={promo.to} size="sm" className="mt-3 w-full !rounded-full" onClick={onNavigate}>
-            {promo.action}
-          </Button>
-        </div>
-      )}
-
-      {children}
-
-      <Button variant="ghost" size="sm" icon="logout" className="shrink-0 !justify-start" loading={signingOut} onClick={onSignOut}>
-        Sign out
-      </Button>
-    </div>
+      <div className="rounded-full bg-card p-1.5">
+        <Link to={helpTo} className={roundButton} aria-label="Help" title="Help">
+          <Icon name="help" />
+        </Link>
+        <button type="button" className={roundButton} aria-label="Sign out" title="Sign out" disabled={signingOut} onClick={onSignOut}>
+          <Icon name="logout" />
+        </button>
+      </div>
+    </aside>
   )
 }
 
-function Drawer({ onClose, children }) {
+/* The same destinations, with their names, for narrow screens. */
+function Drawer({ groups, user, role, onSignOut, signingOut, onClose }) {
   const ref = useRef(null)
 
   useEffect(() => {
@@ -86,7 +67,7 @@ function Drawer({ onClose, children }) {
     <dialog
       ref={ref}
       aria-label="Menu"
-      className="on-frame m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-frame p-0"
+      className="m-0 h-dvh max-h-none w-72 max-w-[85vw] bg-raised p-0 text-ink"
       onCancel={(event) => {
         event.preventDefault()
         onClose()
@@ -94,88 +75,167 @@ function Drawer({ onClose, children }) {
       // A click whose target is the dialog itself landed on the backdrop.
       onClick={(event) => event.target === ref.current && onClose()}
     >
-      <div className="relative h-full">
+      <div className="flex h-full flex-col gap-4 overflow-y-auto p-4">
+        <div className="flex items-center justify-between gap-3">
+          <BrandLogo height={40} />
+          <button type="button" className={roundButton} onClick={onClose} aria-label="Close menu">
+            <Icon name="close" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3">
+          <Avatar user={user} />
+          <div className="min-w-0 leading-tight">
+            <p className="flex items-center gap-1 text-sm font-semibold">
+              <span className="truncate">{nameOf(user) || 'Signed in'}</span>
+              <VerifiedTick show={user?.isEmailVerified} size={15} />
+            </p>
+            <p className="text-xs text-muted">{role}</p>
+          </div>
+        </div>
+
+        <nav aria-label="Section" className="flex-1 space-y-4">
+          {groups.map((group) => (
+            <div key={group.label || 'main'}>
+              {group.label && <p className="mb-1 px-4 text-xs text-muted">{group.label}</p>}
+              <ul className="space-y-0.5">
+                {group.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink to={item.to} end={item.end} className={drawerClass} onClick={onClose}>
+                      <Icon name={item.icon} />
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+
+        <ThemeSelector showLabels />
         <button
           type="button"
-          className="absolute right-3 top-3 z-10 rounded-lg p-2 text-muted hover:text-ink"
-          onClick={onClose}
-          aria-label="Close menu"
+          className="flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-medium text-muted hover:text-ink"
+          disabled={signingOut}
+          onClick={onSignOut}
         >
-          <Icon name="close" />
+          <Icon name="logout" />
+          Sign out
         </button>
-        {children}
       </div>
     </dialog>
   )
 }
 
-/**
- * The signed-in layout: a dark frame holding the sidebar and top bar around a
- * light, rounded content panel. On narrow screens the sidebar becomes a drawer.
- */
-export default function AppShell({ children, user, role, accountTo, searchScopes, ...sidebar }) {
-  const { pathname } = useLocation()
+function Search({ pages, scopes }) {
+  const { pathname, search } = useLocation()
+  const here = pathname + search
   const [openedAt, setOpenedAt] = useState(null)
-  const open = openedAt === pathname
-  const pages = sidebar.groups.flatMap((group) => group.items)
-  const close = () => setOpenedAt(null)
-  const [today] = useState(() => formatDate(new Date()))
+  const open = openedAt === here
+  const box = useRef(null)
+
+  useEffect(() => {
+    if (!open) return undefined
+    const onPointer = (event) => !box.current.contains(event.target) && setOpenedAt(null)
+    const onKey = (event) => event.key === 'Escape' && setOpenedAt(null)
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
 
   return (
-    <div className="min-h-screen bg-frame lg:pl-60">
+    <div ref={box}>
+      <button type="button" className={roundButton} aria-label="Search" aria-expanded={open} onClick={() => setOpenedAt(open ? null : here)}>
+        <Icon name="search" />
+      </button>
+      {open && (
+        // Placed against the header, so it stays on screen at any width.
+        <div className="absolute inset-x-0 top-full z-40 mt-2 flex justify-end">
+          <div className="w-full max-w-md rounded-full bg-card shadow-xl">
+            <QuickSearch pages={pages} scopes={scopes} autoFocus />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * The signed-in layout: a rounded shell with the logo, section tabs and account
+ * along the top, icon pills down the left and the page beside them.
+ */
+export default function AppShell({ children, user, role, accountTo, homeTo, helpTo, tabs, rail, groups, searchScopes, onSignOut, signingOut }) {
+  const { pathname } = useLocation()
+  const [openedAt, setOpenedAt] = useState(null)
+  const menuOpen = openedAt === pathname
+  const pages = groups.flatMap((group) => group.items)
+
+  return (
+    <div className="app-page min-h-screen p-2 sm:p-4">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-on-primary">
         Skip to content
       </a>
 
-      <aside className="on-frame fixed inset-y-0 left-0 hidden w-60 bg-frame lg:block">
-        <Sidebar {...sidebar} />
-      </aside>
+      <div className="app-shell mx-auto min-h-[calc(100vh-1rem)] max-w-[96rem] rounded-[2rem] border border-line p-3 sm:min-h-[calc(100vh-2rem)] sm:p-5">
+        <header className="relative flex items-center justify-between gap-2 sm:gap-3">
+          <Link to={homeTo} aria-label="HAGE home" className="flex h-14 shrink-0 items-center rounded-full bg-card px-3 sm:px-4">
+            <BrandLogo height={40} />
+          </Link>
 
-      <header className="on-frame sticky top-0 z-30 flex h-[4.5rem] items-center gap-3 bg-frame px-4 lg:pl-3 lg:pr-6">
-        <Link to={sidebar.homeTo} aria-label="HAGE home" className="shrink-0 lg:hidden">
-          <BrandLogo height={40} />
-        </Link>
-        <div className="flex min-w-0 flex-1 items-center">
-          <div className="hidden w-full md:flex">
-            <QuickSearch pages={pages} scopes={searchScopes} />
-          </div>
-        </div>
-        <p className="hidden items-center gap-2 rounded-full border border-line px-4 py-2 text-xs text-muted xl:flex">
-          <Icon name="calendar" size={15} />
-          {today}
-        </p>
-        <div className="hidden sm:block">
-          <ThemeSelector />
-        </div>
-        <div className="hidden lg:block">
-          <UserChip user={user} role={role} to={accountTo} />
-        </div>
-        <button
-          type="button"
-          className="rounded-lg border border-line p-2 lg:hidden"
-          aria-label="Open menu"
-          aria-expanded={open}
-          onClick={() => setOpenedAt(pathname)}
-        >
-          <Icon name="menu" />
-        </button>
-      </header>
+          <nav aria-label="Main" className="hidden rounded-full bg-card p-1.5 xl:block">
+            <ul className="flex gap-1">
+              {tabs.map((tab) => (
+                <li key={tab.to}>
+                  <NavLink to={tab.to} end={tab.end} className={tabClass}>
+                    {tab.label}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-      {open && (
-        <Drawer onClose={close}>
-          <Sidebar {...sidebar} onNavigate={close}>
-            <div className="shrink-0 space-y-3 border-t border-line pt-3">
-              <UserChip user={user} role={role} to={accountTo} onClick={close} />
-              <ThemeSelector showLabels />
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <div className="flex h-14 shrink-0 items-center rounded-full bg-card px-1.5">
+              <Search pages={pages} scopes={searchScopes} />
+              <Link to={helpTo} className={`${roundButton} hidden sm:flex`} aria-label="About using HAGE" title="About using HAGE">
+                <Icon name="info" />
+              </Link>
             </div>
-          </Sidebar>
-        </Drawer>
-      )}
+            <div className="hidden min-w-0 lg:block">
+              <ProfileMenu user={user} role={role} accountTo={accountTo} onSignOut={onSignOut} signingOut={signingOut} />
+            </div>
+            <button
+              type="button"
+              className="flex size-14 shrink-0 items-center justify-center rounded-full bg-card lg:hidden"
+              aria-label="Open menu"
+              aria-expanded={menuOpen}
+              onClick={() => setOpenedAt(pathname)}
+            >
+              <Icon name="menu" />
+            </button>
+          </div>
+        </header>
 
-      <div className="px-2 pb-2 lg:pl-0 lg:pr-3 lg:pb-3">
-        <main id="main" className="app-panel min-h-[calc(100vh-5.25rem)] rounded-3xl border border-line px-4 py-6 sm:px-6">
-          <div className="mx-auto w-full max-w-7xl">{children}</div>
-        </main>
+        {menuOpen && (
+          <Drawer
+            groups={groups}
+            user={user}
+            role={role}
+            onSignOut={onSignOut}
+            signingOut={signingOut}
+            onClose={() => setOpenedAt(null)}
+          />
+        )}
+
+        <div className="mt-5 flex gap-5">
+          <Rail items={rail} helpTo={helpTo} onSignOut={onSignOut} signingOut={signingOut} />
+          <main id="main" className="min-w-0 flex-1">
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   )

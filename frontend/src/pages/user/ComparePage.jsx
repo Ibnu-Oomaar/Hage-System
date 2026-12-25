@@ -7,6 +7,7 @@ import PageHeader from '../../components/common/PageHeader.jsx'
 import RichText from '../../components/common/RichText.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { Alert, EmptyState, ErrorState } from '../../components/feedback/States.jsx'
+import { useCareerPaths } from '../../hooks/useCareerPaths.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import {
   COMPARE_LIMIT,
@@ -34,6 +35,8 @@ const MODES = {
       ['University ranking', (item) => item.university?.ranking?.somaliland && `Number ${item.university.ranking.somaliland} in Somaliland`],
       ['University website', (item) => safeUrl(item.university?.website)],
       ['Description', (item) => item.description],
+      ['Career paths', (item) => item.careers],
+      ['Skills those careers ask for', (item) => item.skills],
     ],
   },
   departments: {
@@ -58,6 +61,16 @@ const MODES = {
       ['Website', (item) => safeUrl(item.website)],
     ],
   },
+}
+
+/* Careers and their skills come from the career-path records linked to each faculty. */
+function withCareers(item, paths) {
+  if (!paths?.length) return item
+  return {
+    ...item,
+    careers: paths.map((path) => path.title).join(', '),
+    skills: [...new Set(paths.flatMap((path) => path.requiredSkills || []))].join(', '),
+  }
 }
 
 function Table({ rows, items }) {
@@ -109,6 +122,7 @@ export default function ComparePage() {
   const chosen = options.filter((item) => selected[mode].includes(item.id))
   const ids = chosen.map((item) => item.id)
   const result = results[mode]?.key === ids.join() ? results[mode] : null
+  const careers = useCareerPaths(mode === 'faculties' ? ids : [])
 
   const load = useCallback(() => {
     dispatch(loadCandidates())
@@ -188,7 +202,7 @@ export default function ComparePage() {
             <p className="text-sm text-muted">Choose one more to see the comparison.</p>
           ) : (
             <>
-              <Table rows={config.rows} items={chosen} />
+              <Table rows={config.rows} items={chosen.map((item) => withCareers(item, careers[item.id]))} />
               {mode === 'faculties' && (
                 <p className="mt-2 text-sm text-muted">
                   Open a faculty for more:{' '}

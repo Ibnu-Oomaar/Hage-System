@@ -1,10 +1,12 @@
-import { Link } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import DotStream from '../../components/common/DotStream.jsx'
-import { PageEnd, PageSection, PillLink } from '../../components/layout/PageParts.jsx'
+import { PageEnd, PillLink } from '../../components/layout/PageParts.jsx'
 import { JOURNEY } from '../../constants/journey.js'
-import { SITE_PAGES } from '../../constants/sitePages.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { useStartLink } from '../../hooks/useStartLink.js'
+
+// Below the first screen, so they load after it.
+const HomeSections = lazy(() => import('../../components/home/HomeSections.jsx'))
 
 const HEADLINE = 'display text-[clamp(2.25rem,6vw,4.25rem)]'
 
@@ -46,18 +48,9 @@ export default function HomePage() {
         </div>
       </section>
 
-      <PageSection name="Find your way" title="Find your way">
-        <ul className="mt-8 divide-y divide-line border-y border-line text-left">
-          {SITE_PAGES.filter((page) => page.to !== '/').map((page) => (
-            <li key={page.to}>
-              <Link to={page.to} className="group flex flex-col gap-1 py-5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-x-6">
-                <span className="display text-2xl group-hover:text-primary">{page.label}</span>
-                <span className="text-sm leading-6 text-muted">{page.summary}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </PageSection>
+      <Suspense fallback={<div className="min-h-svh" />}>
+        <HomeSections />
+      </Suspense>
 
       <PageEnd title="Start with what you already know about yourself">
         <PillLink to={start.to}>{start.label}</PillLink>

@@ -11,6 +11,7 @@ import RichText from '../../components/common/RichText.jsx'
 import ConfirmDialog from '../../components/feedback/ConfirmDialog.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { ErrorState } from '../../components/feedback/States.jsx'
+import { useCareerPaths } from '../../hooks/useCareerPaths.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
 import {
@@ -38,6 +39,7 @@ export default function RecommendationDetailsPage() {
   const [saving, setSaving] = useState('')
   const ready = currentStatus === 'succeeded' && current?._id === recommendationId
   const unseen = ready && current.status === 'GENERATED'
+  const careers = useCareerPaths(ready ? current.recommendedFaculties.filter((entry) => entry.faculty).map((entry) => entry.faculty._id) : [])
 
   const load = useCallback(() => {
     dispatch(fetchRecommendation(recommendationId))
@@ -129,6 +131,12 @@ export default function RecommendationDetailsPage() {
                 </FacultyCard>
               </div>
               {entry.reason && <p className="px-1 text-sm leading-6 text-muted">{entry.reason}</p>}
+              {careers[entry.faculty._id]?.length > 0 && (
+                <p className="px-1 text-sm leading-6">
+                  <span className="text-muted">Career paths: </span>
+                  {careers[entry.faculty._id].map((path) => path.title).join(', ')}
+                </p>
+              )}
             </li>
           ))}
         </ul>

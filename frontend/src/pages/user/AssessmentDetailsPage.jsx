@@ -8,14 +8,11 @@ import PageHeader from '../../components/common/PageHeader.jsx'
 import RichText from '../../components/common/RichText.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { Alert, EmptyState, ErrorState, UnavailableState } from '../../components/feedback/States.jsx'
+import { isCatalogEnabled } from '../../constants/catalog.js'
 import { QUESTION_CATEGORIES } from '../../constants/options.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
-import {
-  fetchAssessment,
-  fetchAssessmentAvailability,
-  fetchQuestions,
-} from '../../redux/user/assessmentSlice.js'
+import { fetchAssessment, fetchQuestions } from '../../redux/user/assessmentSlice.js'
 import { generateRecommendation } from '../../redux/user/recommendationSlice.js'
 import { formatDateTime, humanize } from '../../utils/format.js'
 
@@ -111,30 +108,16 @@ export default function AssessmentDetailsPage() {
   useDocumentTitle('Assessment')
   const { assessmentId } = useParams()
   const dispatch = useDispatch()
-  const {
-    current,
-    currentStatus,
-    currentError,
-    questions,
-    questionsStatus,
-    questionsError,
-    availability,
-    availabilityStatus,
-    availabilityError,
-  } = useSelector(
+  const { current, currentStatus, currentError, questions, questionsStatus, questionsError } = useSelector(
     (state) => state.assessment,
   )
-  const canAnswer = availabilityStatus === 'succeeded' && availability?.isAvailable === true
+  const canAnswer = isCatalogEnabled('assessmentQuestions')
   const unfinished = current?.status === 'IN_PROGRESS'
 
   const load = useCallback(() => {
     dispatch(fetchAssessment(assessmentId))
   }, [assessmentId, dispatch])
   useEffect(load, [load])
-
-  useEffect(() => {
-    if (unfinished) dispatch(fetchAssessmentAvailability())
-  }, [dispatch, unfinished])
 
   useEffect(() => {
     if (unfinished && canAnswer) dispatch(fetchQuestions())
@@ -147,24 +130,14 @@ export default function AssessmentDetailsPage() {
   if (currentStatus !== 'succeeded' || current?._id !== assessmentId) return <LoadingBlock />
   if (!unfinished) return <Results assessment={current} />
 
-  if (availabilityStatus === 'failed') {
-    return (
-      <ErrorState
-        title="Assessment availability could not be checked"
-        error={availabilityError}
-        onRetry={() => dispatch(fetchAssessmentAvailability())}
-        actions={<Button to="/assessment">All assessments</Button>}
-      />
-    )
-  }
-  if (availabilityStatus !== 'succeeded') return <LoadingBlock label="Checking assessment availability…" />
   if (!canAnswer) {
     return (
       <UnavailableState
         title="This assessment cannot be continued yet"
+        envName="VITE_ASSESSMENT_QUESTIONS_ENDPOINT"
         actions={<Button to="/assessment">All assessments</Button>}
       >
-        The assessment is not currently published and open to students. Your saved answers are kept.
+        The assessment questions are not open to students yet. Your saved answers are kept.
       </UnavailableState>
     )
   }

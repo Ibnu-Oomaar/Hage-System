@@ -1,128 +1,78 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
-import AreaChart from '../../components/charts/AreaChart.jsx'
-import BarList from '../../components/charts/BarList.jsx'
-import Donut from '../../components/charts/Donut.jsx'
-import Panel from '../../components/charts/Panel.jsx'
-import Segmented from '../../components/charts/Segmented.jsx'
-import StatCard from '../../components/charts/StatCard.jsx'
-import { StatusBadge } from '../../components/common/Badge.jsx'
-import Button from '../../components/common/Button.jsx'
-import PageHeader from '../../components/common/PageHeader.jsx'
+import Icon from '../../components/common/Icon.jsx'
+import VerifiedTick from '../../components/common/VerifiedTick.jsx'
+import ActivityChart from '../../components/dashboard/ActivityChart.jsx'
+import ActivityTable from '../../components/dashboard/ActivityTable.jsx'
+import { Greeting, HeroCard, ProgressCard, StatTile, Widget } from '../../components/dashboard/Widgets.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { ErrorState } from '../../components/feedback/States.jsx'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { fetchAdminDashboard } from '../../redux/admin/adminDashboardSlice.js'
-import { RANGES, seriesFor } from '../../utils/series.js'
+import { selectAdminProfile } from '../../redux/admin/adminSelectors.js'
+import { plural, truncate } from '../../utils/format.js'
+import { nameOf } from '../../utils/person.js'
+import { referenceOf } from '../../utils/reference.js'
+import { addedThisMonth } from '../../utils/series.js'
+
+const CATALOG = ['universities', 'departments', 'faculties', 'careerPaths', 'questions', 'advisors']
 
 const TILES = [
-  ['students', 'Students', '/admin/users', 'user'],
   ['universities', 'Universities', '/admin/universities', 'building'],
+  ['departments', 'Departments', '/admin/departments', 'layers'],
   ['faculties', 'Faculties', '/admin/faculties', 'book'],
   ['careerPaths', 'Career paths', '/admin/career-paths', 'briefcase'],
 ]
 
-const SERIES = [
-  { value: 'students', label: 'Students', unit: 'new students' },
-  { value: 'faculties', label: 'Faculties', unit: 'faculties added' },
-  { value: 'universities', label: 'Universities', unit: 'universities added' },
+/* How each kind of record is shown in the table. `search` marks lists that accept `?search=`. */
+const KINDS = [
+  { key: 'students', type: 'Students', prefix: 'STU', icon: 'user', to: '/admin/users', search: true },
+  { key: 'universities', type: 'Universities', prefix: 'UNI', icon: 'building', to: '/admin/universities', search: true },
+  { key: 'departments', type: 'Departments', prefix: 'DEP', icon: 'layers', to: '/admin/departments', search: true },
+  { key: 'faculties', type: 'Faculties', prefix: 'FAC', icon: 'book', to: '/admin/faculties', search: true },
+  { key: 'careerPaths', type: 'Career paths', prefix: 'CAR', icon: 'briefcase', to: '/admin/career-paths', search: true },
+  { key: 'questions', type: 'Questions', prefix: 'QST', icon: 'checklist', to: '/admin/assessment-questions' },
+  { key: 'advisors', type: 'Advisors', prefix: 'ADV', icon: 'users', to: '/admin/advisors', search: true },
 ]
 
-const OTHER_TOTALS = [
-  ['departments', 'Departments', '/admin/departments'],
-  ['questions', 'Assessment questions', '/admin/assessment-questions'],
-  ['advisors', 'Career advisors', '/admin/advisors'],
-]
-
-const unavailable = <p className="text-sm text-danger">This list could not be loaded.</p>
-const empty = (text) => <p className="text-sm text-muted">{text}</p>
-
-function Growth({ data }) {
-  const [series, setSeries] = useState('students')
-  const [range, setRange] = useState('6m')
-  const chosen = SERIES.find((item) => item.value === series)
-  const records = data[series]?.items
-
-  return (
-    <Panel
-      icon="trend"
-      title="Growth"
-      className="xl:col-span-2"
-      action={
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Segmented label="What to chart" options={SERIES} value={series} onChange={setSeries} />
-          <select
-            aria-label="Period"
-            className="field-control !w-auto !rounded-full !py-1.5 text-xs"
-            value={range}
-            onChange={(event) => setRange(event.target.value)}
-          >
-            {RANGES.map((item) => (
-              <option key={item.value} value={item.value}>{item.label}</option>
-            ))}
-          </select>
-        </div>
+const activityRows = (data) =>
+  KINDS.flatMap((kind) =>
+    (data[kind.key]?.items ?? []).map((item) => {
+      const student = kind.key === 'students'
+      const name = student ? nameOf(item) || item.email : truncate(item.name || '', 80)
+      const term = student ? item.email : item.name
+      return {
+        key: item._id,
+        reference: referenceOf(kind.prefix, item._id),
+        icon: kind.icon,
+        name,
+        extra: student ? <VerifiedTick show={item.isEmailVerified} size={14} /> : null,
+        type: kind.type,
+        detail: student ? item.email : item.city || '',
+        status: item.status,
+        date: item.createdAt,
+        to: kind.search && term ? `${kind.to}?search=${encodeURIComponent(term)}` : kind.to,
       }
-    >
-      {records ? (
-        <AreaChart data={seriesFor(records, range)} unit={chosen.unit} caption={`${chosen.label} added over time`} />
-      ) : (
-        unavailable
-      )}
-    </Panel>
+    }),
   )
-}
 
-/** The two universities with the most faculties, and everyone else together. */
-function facultyShares(faculties) {
-  const counts = faculties.reduce((map, item) => {
-    const name = item.universityName || 'No university'
-    return map.set(name, (map.get(name) || 0) + 1)
-  }, new Map())
-  const sorted = [...counts].sort((a, b) => b[1] - a[1])
-  const named = sorted.slice(0, 2).map(([label, value], index) => ({ label, value, color: `var(--chart-${index + 1})` }))
-  const others = sorted.slice(2).reduce((sum, [, value]) => sum + value, 0)
-  return others ? [...named, { label: 'Others', value: others, color: 'var(--chart-other)' }] : named
-}
-
-function UniversityTable({ universities, departments, faculties }) {
-  const count = (list, id) => (list ? list.filter((item) => item.university === id).length : '–')
-  const rows = universities
-    .map((item) => ({ ...item, departments: count(departments, item._id), faculties: count(faculties, item._id) }))
-    .sort((a, b) => Number(b.faculties) - Number(a.faculties))
-    .slice(0, 5)
-
+function Shortcut({ to, icon, title, detail, className }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-sm">
-        <thead className="text-xs text-muted">
-          <tr className="border-b border-line">
-            <th className="w-full pb-2 font-medium">University</th>
-            <th className="pb-2 pl-3 text-right font-medium" title="Departments">Depts</th>
-            <th className="pb-2 pl-3 text-right font-medium">Faculties</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-line">
-          {rows.map((item) => (
-            <tr key={item._id}>
-              <th scope="row" className="w-full max-w-0 py-2.5 font-medium">
-                <span className="block truncate">{item.name}</span>
-                <span className="block truncate text-xs font-normal text-muted">{item.city}</span>
-              </th>
-              <td className="py-2.5 pl-3 text-right tabular-nums">{item.departments}</td>
-              <td className="py-2.5 pl-3 text-right tabular-nums">{item.faculties}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <Link to={to} className={`flex min-w-0 flex-col justify-between gap-6 rounded-2xl p-4 ${className}`}>
+      <Icon name={icon} />
+      <span>
+        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-xs text-white/80">{detail}</span>
+      </span>
+    </Link>
   )
 }
 
 export default function DashboardPage() {
   useDocumentTitle('Admin dashboard')
   const dispatch = useDispatch()
+  const profile = useSelector(selectAdminProfile)
   const { status, data, error } = useSelector((state) => state.adminDashboard)
 
   const load = useCallback(() => {
@@ -130,113 +80,96 @@ export default function DashboardPage() {
   }, [dispatch])
   useEffect(load, [load])
 
-  const header = (
-    <PageHeader
-      title="Dashboard"
-      description="You have full access to everything in HAGE."
-      actions={
-        <>
-          <Button variant="secondary" icon="refresh" loading={status === 'loading'} onClick={load}>Refresh</Button>
-          <Button to="/admin/universities" variant="dark">Manage universities</Button>
-        </>
-      }
-    />
-  )
+  const greeting = <Greeting name={profile?.firstName}>You have full access to everything in HAGE.</Greeting>
 
-  if (status === 'failed') return <>{header}<ErrorState error={error} onRetry={load} /></>
-  if (!data) return <>{header}<LoadingBlock /></>
+  if (status === 'failed') return <>{greeting}<ErrorState error={error} onRetry={load} /></>
+  if (!data) return <>{greeting}<LoadingBlock /></>
 
-  const faculties = data.faculties?.items
-  const shares = faculties?.length ? facultyShares(faculties) : null
+  const students = data.students
+  const newStudents = students ? addedThisMonth(students.items) : 0
+  const loaded = CATALOG.map((key) => data[key]).filter(Boolean)
+  const records = loaded.reduce((sum, item) => sum + item.total, 0)
+  const active = loaded.reduce((sum, item) => sum + item.active, 0)
+  const count = (item, word) => (item ? `${item.active} active ${word}` : 'Could not be counted')
 
   return (
     <>
-      {header}
+      {greeting}
 
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {TILES.map(([key, label, to, icon], index) => (
-          <StatCard
-            key={key}
-            icon={icon}
-            label={label}
-            to={to}
-            value={data[key]?.total}
-            records={data[key]?.items}
-            note="Could not be counted"
-            inverted={index === 0}
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
+        <HeroCard
+          className="xl:col-span-4"
+          label="Students"
+          value={students?.total ?? '–'}
+          delta={students ? `+${newStudents}` : null}
+          note={students ? 'registered this month' : 'Could not be counted'}
+          primary={{ to: '/admin/users', label: 'Manage students' }}
+          secondary={{ to: '/admin/universities', label: 'Universities' }}
+          tilesTitle="Catalog"
+          tilesNote={plural(records, 'record')}
+          emptyTiles="The catalog could not be loaded."
+          tiles={TILES.slice(0, 3)
+            .filter(([key]) => data[key])
+            .map(([key, label, to]) => ({ key, title: label, value: data[key].total, caption: `${data[key].active} active`, to }))}
+        />
+
+        <Widget className="xl:col-span-4">
+          <div className="grid flex-1 grid-cols-2 gap-3">
+            {TILES.map(([key, label, to, icon], index) => (
+              <StatTile
+                key={key}
+                accent={index === 0}
+                label={label}
+                icon={icon}
+                to={to}
+                value={data[key]?.total}
+                records={data[key]?.items}
+                note="Could not be counted"
+              />
+            ))}
+          </div>
+        </Widget>
+
+        <ActivityChart
+          className="lg:col-span-2 xl:col-span-4"
+          title="Growth"
+          hint="Students and faculties added over time"
+          heading="Students and faculties added over time"
+          series={[
+            { name: 'Students', records: data.students?.items },
+            { name: 'Faculties', records: data.faculties?.items },
+          ]}
+        />
+
+        <div className="grid content-start gap-4 lg:col-span-2 lg:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+          <ProgressCard
+            title="Active records"
+            done={active}
+            total={records}
+            leftText={`${active} active`}
+            rightText={`of ${plural(records, 'record')}`}
           />
-        ))}
-      </div>
+          <Widget title="Guidance">
+            <div className="grid grid-cols-2 gap-2">
+              <Shortcut
+                to="/admin/assessment-questions"
+                icon="checklist"
+                title="Assessment questions"
+                detail={count(data.questions, 'questions')}
+                className="ink-card"
+              />
+              <Shortcut to="/admin/advisors" icon="users" title="Career advisors" detail={count(data.advisors, 'advisors')} className="accent-card" />
+            </div>
+          </Widget>
+        </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-3">
-        <Growth data={data} />
-        <Panel icon="layers" title="Faculties by university">
-          {shares ? (
-            <Donut segments={shares} total={faculties.length} label="faculties" />
-          ) : faculties ? (
-            empty('No faculties have been added yet.')
-          ) : (
-            unavailable
-          )}
-        </Panel>
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <Panel icon="building" title="Universities" to="/admin/universities">
-          {!data.universities ? (
-            unavailable
-          ) : data.universities.items.length ? (
-            <UniversityTable
-              universities={data.universities.items}
-              departments={data.departments?.items}
-              faculties={faculties}
-            />
-          ) : (
-            empty('No universities have been added yet.')
-          )}
-        </Panel>
-
-        <Panel icon="users" title="Newest students" to="/admin/users">
-          {!data.students ? (
-            unavailable
-          ) : data.students.items.length ? (
-            <ul className="space-y-3">
-              {data.students.items.slice(0, 5).map((item) => (
-                <li key={item._id}>
-                  <Link to={`/admin/users?search=${encodeURIComponent(item.email)}`} className="flex items-center gap-3 hover:text-primary">
-                    <span
-                      className="flex size-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-                      style={{ background: 'color-mix(in srgb, var(--brand-teal) 18%, transparent)' }}
-                      aria-hidden="true"
-                    >
-                      {`${item.firstName?.[0] || ''}${item.lastName?.[0] || ''}`.toUpperCase()}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium">{[item.firstName, item.lastName].filter(Boolean).join(' ')}</span>
-                      <span className="block truncate text-xs text-muted">{item.email}</span>
-                    </span>
-                    <StatusBadge status={item.status} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            empty('No students have registered yet.')
-          )}
-        </Panel>
-
-        <Panel icon="checklist" title="Also in HAGE" className="lg:col-span-2 xl:col-span-1">
-          <BarList
-            items={OTHER_TOTALS.map(([key, label, to]) => ({
-              key,
-              label,
-              to,
-              value: data[key]?.active,
-              display: data[key] ? `${data[key].active} of ${data[key].total} active` : 'Could not be counted',
-            }))}
-            max={Math.max(1, ...OTHER_TOTALS.map(([key]) => data[key]?.total ?? 0))}
-          />
-        </Panel>
+        <ActivityTable
+          className="lg:col-span-2 xl:col-span-8"
+          title="Recent activities"
+          rows={activityRows(data)}
+          types={KINDS.map((kind) => kind.type)}
+          emptyText="Records you add are listed here."
+        />
       </div>
     </>
   )
