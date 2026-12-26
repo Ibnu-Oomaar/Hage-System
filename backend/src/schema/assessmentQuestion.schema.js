@@ -49,12 +49,6 @@ const assessmentQuestionSchema = new mongoose.Schema(
             type: String,
             enum: ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TEXT'],
             default: 'SINGLE_CHOICE',
-            validate: {
-                validator(value) {
-                    return this.category !== 'RIASEC' || value !== 'TEXT';
-                },
-                message: 'RIASEC questions must use scored answer options.',
-            },
         },
 
         options: [

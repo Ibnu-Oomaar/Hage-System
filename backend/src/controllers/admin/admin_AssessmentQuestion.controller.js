@@ -83,7 +83,8 @@ export const createAssessmentQuestion = async (req, res) => {
 
         if (
             category === 'RIASEC' &&
-            (questionType === 'TEXT' || !options?.some((option) => Number(option.score) > 0))
+            questionType !== 'TEXT' &&
+            !options.some((option) => Number(option.score) > 0)
         ) {
             return res.status(400).json({
                 isSuccess: false,
@@ -335,22 +336,23 @@ export const updateAssessmentQuestion = async (req, res) => {
             ? options
             : assessmentQuestion.options;
         if (
-            finalCategory === 'RIASEC' &&
-            (finalQuestionType === 'TEXT' || !finalOptions.some((option) => Number(option.score) > 0))
-        ) {
-            return res.status(400).json({
-                isSuccess: false,
-                message: 'RIASEC questions require scored answer options.',
-            });
-        }
-
-        if (
             ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(finalQuestionType) &&
             (!Array.isArray(finalOptions) || finalOptions.length < 2)
         ) {
             return res.status(400).json({
                 isSuccess: false,
                 message: 'At least two options are required for choice questions.',
+            });
+        }
+
+        if (
+            finalCategory === 'RIASEC' &&
+            finalQuestionType !== 'TEXT' &&
+            !finalOptions.some((option) => Number(option.score) > 0)
+        ) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'RIASEC questions require scored answer options.',
             });
         }
 

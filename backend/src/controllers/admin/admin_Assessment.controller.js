@@ -1,13 +1,19 @@
 import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
-import { ensureCurrentAssessment } from '../../services/assessment.service.js';
+import {
+    ensureCurrentAssessment,
+    getCurrentAssessmentAccess,
+} from '../../services/assessment.service.js';
 
 const settingsFor = async (assessment) => {
-    const activeQuestionCount = await AssessmentQuestion.countDocuments({
-        assessment: assessment._id,
-        status: 'ACTIVE',
-    });
+    const access = await getCurrentAssessmentAccess();
 
-    return { assessment, activeQuestionCount };
+    return {
+        assessment,
+        activeQuestionCount: access.activeQuestionCount,
+        isConfigured: access.isConfigured,
+        missingSections: access.missingSections,
+        missingDimensions: access.missingDimensions,
+    };
 };
 
 export const getCurrentAssessmentSettings = async (req, res) => {
@@ -74,6 +80,26 @@ export const updateCurrentAssessmentSettings = async (req, res) => {
 
         const nextPublicationStatus = publicationStatus ?? assessment.publicationStatus;
         let nextAccessStatus = accessStatus ?? assessment.accessStatus;
+
+        const access = await getCurrentAssessmentAccess();
+        const isPublishing =
+            publicationStatus === 'PUBLISHED' && assessment.publicationStatus !== 'PUBLISHED';
+        const isOpening =
+            accessStatus === 'OPEN' && assessment.accessStatus !== 'OPEN';
+
+        if (
+            (isPublishing || isOpening) &&
+            !access.isConfigured
+        ) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Configure every required assessment section before publishing or opening student access.',
+                data: {
+                    missingSections: access.missingSections,
+                    missingDimensions: access.missingDimensions,
+                },
+            });
+        }
 
         if (nextPublicationStatus === 'DRAFT' && accessStatus === undefined) {
             nextAccessStatus = 'CLOSED';

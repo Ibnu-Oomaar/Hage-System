@@ -105,13 +105,20 @@ export default function QuestionFlow({ assessment, questions }) {
       return setProblem(`Answer at least one question in ${missingSection.title}.`)
     }
 
-    const missingDimension = RIASEC_DIMENSIONS.find((dimension) =>
-      !orderedQuestions.some((item) =>
-        item.category === 'RIASEC' &&
-        item.riasecDimension === dimension &&
-        isAnswered(item, answers[item._id]),
-      ),
+    const answeredRiasecTextQuestion = orderedQuestions.some((item) =>
+      item.category === 'RIASEC' &&
+      item.questionType === 'TEXT' &&
+      isAnswered(item, answers[item._id]),
     )
+    const missingDimension = answeredRiasecTextQuestion
+      ? null
+      : RIASEC_DIMENSIONS.find((dimension) =>
+        !orderedQuestions.some((item) =>
+          item.category === 'RIASEC' &&
+          item.riasecDimension === dimension &&
+          isAnswered(item, answers[item._id]),
+        ),
+      )
     if (missingDimension) {
       const first = orderedQuestions.findIndex(
         (item) => item.category === 'RIASEC' && item.riasecDimension === missingDimension,

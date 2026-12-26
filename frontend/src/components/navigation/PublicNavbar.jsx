@@ -115,7 +115,7 @@ export default function PublicNavbar() {
             className="pill-light absolute right-0 top-14 max-h-[calc(100dvh-5rem)] w-72 overflow-y-auto rounded-3xl p-3 md:left-0 md:w-full"
           >
             <nav aria-label="Main" className="grid gap-0.5 md:grid-cols-2">
-              {SITE_PAGES.map((link) => (
+              {SITE_PAGES.filter((link) => link.to !== '/universities').map((link) => (
                 <NavLink key={link.to} to={link.to} end={link.to === '/'} className={menuLink} onClick={() => setOpenedAt(null)}>
                   {link.label}
                 </NavLink>

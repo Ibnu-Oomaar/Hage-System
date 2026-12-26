@@ -446,13 +446,20 @@ export const completeAssessment = async (req, res) => {
                 question.category === section && answeredQuestionIds.has(question._id.toString())
             )
         );
-        const unansweredDimensions = RIASEC_DIMENSIONS.filter((dimension) =>
-            !activeQuestions.some((question) =>
-                question.category === 'RIASEC' &&
-                question.riasecDimension === dimension &&
-                answeredQuestionIds.has(question._id.toString())
-            )
+        const answeredRiasecTextQuestion = activeQuestions.some((question) =>
+            question.category === 'RIASEC' &&
+            question.questionType === 'TEXT' &&
+            answeredQuestionIds.has(question._id.toString())
         );
+        const unansweredDimensions = answeredRiasecTextQuestion
+            ? []
+            : RIASEC_DIMENSIONS.filter((dimension) =>
+                !activeQuestions.some((question) =>
+                    question.category === 'RIASEC' &&
+                    question.riasecDimension === dimension &&
+                    answeredQuestionIds.has(question._id.toString())
+                )
+            );
 
         if (unansweredQuestions.length > 0 || unansweredSections.length > 0 || unansweredDimensions.length > 0) {
             return res.status(400).json({

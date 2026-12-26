@@ -1,54 +1,33 @@
-import { useEffect } from 'react'
-import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
 import { isCatalogEnabled } from '../../constants/catalog.js'
 import { JOURNEY } from '../../constants/journey.js'
-import { facultyCatalog } from '../../redux/user/facultySlice.js'
-import { universityCatalog } from '../../redux/user/universitySlice.js'
 import Artwork from '../art/Artwork.jsx'
-import { FacultyCard, UniversityCard } from '../catalog/Cards.jsx'
 import Badge from '../common/Badge.jsx'
 import Reveal from '../common/Reveal.jsx'
 import { PageSection, PillLink } from '../layout/PageParts.jsx'
 
-/* The first three real records, or a plain statement that there is nothing to show yet. */
-function Preview({ catalog, endpointKey, name, title, to, action, closedText, emptyText, card: RecordCard, prop, art }) {
-  const dispatch = useDispatch()
-  const enabled = isCatalogEnabled(endpointKey)
-  const { options, optionsStatus } = useSelector(catalog.select)
-
-  useEffect(() => {
-    if (enabled) dispatch(catalog.thunks.fetchOptions({ limit: 3 }))
-  }, [catalog, dispatch, enabled])
-
-  let message = null
-  if (!enabled) message = closedText
-  else if (optionsStatus === 'failed') message = 'This list could not be loaded just now.'
-  else if (optionsStatus === 'succeeded' && options.length === 0) message = emptyText
-  else if (optionsStatus !== 'succeeded') message = 'Loading…'
-
-  return (
-    <PageSection name={name} title={title} className="max-w-5xl">
-      {message ? (
-        <div className="stage mx-auto mt-6 max-w-sm text-center">
-          <Artwork name={art} />
-          <p className="mx-auto mt-3 max-w-xl leading-7 text-muted">{message}</p>
-        </div>
-      ) : (
-        <ul className="mt-8 grid gap-4 text-left sm:grid-cols-3">
-          {options.slice(0, 3).map((record) => (
-            <li key={record._id} className="grid">
-              <RecordCard {...{ [prop]: record }} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="mt-6 text-center">
-        <Link to={to} className="text-sm font-semibold text-primary hover:underline">{action}</Link>
-      </p>
-    </PageSection>
-  )
-}
+const SERVICES = [
+  {
+    title: 'AI-powered career guidance',
+    art: 'guidance',
+    text: 'HAGE analyzes what you write about your interests and strengths, then offers guidance grounded in your own answers.',
+  },
+  {
+    title: 'Personalized recommendations',
+    art: 'campus',
+    text: 'Explore faculty recommendations connected to your assessment profile and real options available in HAGE.',
+  },
+  {
+    title: 'University and faculty comparison',
+    art: 'compare',
+    text: 'Compare available universities and faculties to see how the options differ as you consider your next step.',
+  },
+  {
+    title: 'Career advisor connection',
+    art: 'advisors',
+    text: 'Continue the conversation with a career advisor who can help you think through questions software cannot answer.',
+  },
+]
 
 const HELP = [
   {
@@ -78,32 +57,40 @@ const HELP = [
 export default function HomeSections() {
   return (
     <>
-      <Preview
-        catalog={universityCatalog}
-        endpointKey="universities"
-        name="Universities"
-        title="Universities on HAGE"
-        to="/universities"
-        action="See all universities"
-        closedText="The university list is not open to visitors yet."
-        emptyText="Universities appear here once they are added."
-        card={UniversityCard}
-        prop="university"
-        art="campus"
-      />
-      <Preview
-        catalog={facultyCatalog}
-        endpointKey="faculties"
-        name="Faculties"
-        title="Faculties you can study"
-        to="/faculties"
-        action="See all faculties"
-        closedText="The faculty list is not open to visitors yet. Signed-in students can ask for AI faculty suggestions."
-        emptyText="Faculties appear here once they are added."
-        card={FacultyCard}
-        prop="faculty"
-        art="library"
-      />
+      <PageSection name="Student assessment and self-discovery" title="Start by understanding yourself" className="max-w-5xl">
+        <div className="mt-8 grid items-center gap-8 text-left lg:grid-cols-2">
+          <div className="stage mx-auto w-full max-w-lg">
+            <Artwork name="assessment" title="A student reflecting on interests, strengths, values, and preferences" />
+          </div>
+          <div>
+            <p className="mono-label">Student assessment and self-discovery</p>
+            <h3 className="display mt-3 text-2xl sm:text-3xl">Make space to reflect on what fits you.</h3>
+            <p className="mt-4 leading-7 text-muted">
+              HAGE’s written assessment helps you describe your interests, academic strengths, personal values, and the
+              learning and working environments you prefer. Your own responses give the guidance a clearer starting point.
+            </p>
+          </div>
+        </div>
+      </PageSection>
+
+      <PageSection name="Guidance and recommendations" title="Bring your answers into focus" className="max-w-6xl">
+        <p className="mx-auto mt-5 max-w-3xl text-center leading-7 text-muted">
+          HAGE helps you move from self-discovery to a considered academic or career pathway, using your answers and options recorded in the platform.
+        </p>
+        <ul className="mt-8 grid gap-5 text-left sm:grid-cols-2">
+          {SERVICES.map((item, index) => (
+            <Reveal as="li" key={item.title} delay={index * 90} className="grid">
+              <article className="lift flex flex-col rounded-3xl border border-line bg-card p-6">
+                <div className="stage mx-auto mb-4 w-full max-w-[17rem]">
+                  <Artwork name={item.art} title={item.title} />
+                </div>
+                <h3 className="display text-2xl">{item.title}</h3>
+                <p className="mt-3 text-sm leading-6 text-muted">{item.text}</p>
+              </article>
+            </Reveal>
+          ))}
+        </ul>
+      </PageSection>
 
       <PageSection name="How HAGE works" title="How HAGE works" className="max-w-5xl">
         <div className="stage mx-auto mt-6 max-w-lg">

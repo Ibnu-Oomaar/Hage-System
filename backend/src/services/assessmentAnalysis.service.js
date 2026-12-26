@@ -19,6 +19,7 @@ function answerDetails(answers, questions) {
         return {
             section: question.category,
             riasecDimension: question.riasecDimension || null,
+            questionType: question.questionType,
             question: question.question,
             selectedAnswers: question.options
                 .filter((option) => answer.selectedOptions.includes(option.value))
@@ -147,10 +148,29 @@ export async function analyzeAssessment({ answers, questions, riasecScores, sect
     const answersWithQuestions = answerDetails(answers, questions);
     const faculties = await availableFacultyGroups();
     const profile = {
-        riasecScores: Object.fromEntries(
+        scoredRiasecScores: Object.fromEntries(
             RIASEC_DIMENSIONS.map((dimension) => [dimension, riasecScores[dimension] || 0])
         ),
-        sectionScores,
+        scoredSectionScores: sectionScores,
+        riasecChoiceAnswers: Object.fromEntries(
+            RIASEC_DIMENSIONS.map((dimension) => [
+                dimension,
+                answersWithQuestions
+                    .filter((answer) =>
+                        answer.section === 'RIASEC' &&
+                        answer.questionType !== 'TEXT' &&
+                        answer.riasecDimension === dimension
+                    )
+                    .map(({ question, selectedAnswers, writtenAnswer }) => ({
+                        question,
+                        selectedAnswers,
+                        writtenAnswer,
+                    })),
+            ])
+        ),
+        riasecWrittenResponses: answersWithQuestions
+            .filter((answer) => answer.section === 'RIASEC' && answer.questionType === 'TEXT' && answer.writtenAnswer)
+            .map(({ question, writtenAnswer }) => ({ question, writtenAnswer })),
         answers: answersWithQuestions,
     };
     const facultyCandidates = faculties.map(({ facultyId, name, description }) => ({
@@ -162,6 +182,8 @@ export async function analyzeAssessment({ answers, questions, riasecScores, sect
     const prompt = `
 You are HAGE, an educational and career guidance assistant. Analyze the student's complete assessment and then recommend suitable faculties.
 
+Base the analysis on the student's submitted answers. For RIASEC, assess REALISTIC, INVESTIGATIVE, ARTISTIC, SOCIAL, ENTERPRISING, and CONVENTIONAL separately. Use dimension-specific selected choices as evidence for the corresponding dimension. Treat every written RIASEC response as broad evidence that may apply to any of the six dimensions, even if the stored question metadata names only one dimension; evaluate the actual wording for each dimension and state where evidence is limited. Use writtenAnswer verbatim as the student's evidence. Numeric scores are summaries of scored choices only and must never serve as independent evidence of an interest or replace answer content. A zero score is not evidence of low interest and must not override a written answer. Do not invent interests or treat a dimension label as evidence.
+
 COMPLETE ASSESSMENT:
 ${JSON.stringify(profile)}
 
@@ -170,7 +192,7 @@ ${JSON.stringify(facultyCandidates)}
 
 Return ONLY one JSON object with:
 {
-  "analysis": "A personalized analysis of RIASEC interests and dimension scores, academic strengths, personal values, learning and working preferences, and any relevant uncertainty. Do not promise outcomes or name universities, departments, faculties, or academic programs. Keep this under 4500 characters.",
+  "analysis": "A personalized analysis that explicitly addresses all six RIASEC dimensions using the student's actual written RIASEC response as broad evidence, plus academic strengths, personal values, learning and working preferences, and any relevant uncertainty. Do not promise outcomes or name universities, departments, faculties, or academic programs. Keep this under 4500 characters.",
   "facultyRecommendations": [
     { "facultyId": "one facultyId copied exactly from the supplied database", "reason": "Explain how the faculty fits the student's interests, academic strengths, values, and preferences. Do not name universities, departments, programs, or unsupported career facts." }
   ]

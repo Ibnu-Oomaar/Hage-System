@@ -45,14 +45,19 @@ export async function getCurrentAssessmentAccess() {
     }).select('category riasecDimension questionType options.score');
 
     const configuredSections = new Set(activeQuestions.map((question) => question.category));
+    const hasRiasecTextQuestion = activeQuestions.some(
+        (question) => question.category === 'RIASEC' && question.questionType === 'TEXT'
+    );
     const configuredDimensions = new Set(
-        activeQuestions
-            .filter((question) =>
-                question.category === 'RIASEC' &&
-                question.questionType !== 'TEXT' &&
-                question.options.some((option) => option.score > 0)
-            )
-            .map((question) => question.riasecDimension)
+        hasRiasecTextQuestion
+            ? RIASEC_DIMENSIONS
+            : activeQuestions
+                .filter((question) =>
+                    question.category === 'RIASEC' &&
+                    question.questionType !== 'TEXT' &&
+                    question.options.some((option) => option.score > 0)
+                )
+                .map((question) => question.riasecDimension)
     );
     const missingSections = REQUIRED_SECTIONS.filter((section) => !configuredSections.has(section));
     const missingDimensions = RIASEC_DIMENSIONS.filter((dimension) => !configuredDimensions.has(dimension));

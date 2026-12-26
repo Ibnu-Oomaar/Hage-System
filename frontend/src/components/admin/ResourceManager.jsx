@@ -72,6 +72,7 @@ export default function ResourceManager({
   transform,
   details,
   preview,
+  topContent,
   art,
   canCreate = true,
 }) {
@@ -123,6 +124,7 @@ export default function ResourceManager({
   return (
     <>
       <PageHeader art={art} title={title} description={description} actions={createButton} />
+      {topContent}
 
       {(searchLabel || filters.length > 0) && (
         <div className="mb-4 flex flex-wrap gap-3">
