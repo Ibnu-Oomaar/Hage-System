@@ -55,6 +55,7 @@ function RecordLoader({ resource, id, children }) {
  * actions:  (item) => [{ action, label, title, message, destructive, reason, done }]
  * fields:   form definitions, see utils/resourceForm.js
  * details:  (record) => [[label, value]]
+ * preview:  (values, record) => how the record in the form will look
  */
 export default function ResourceManager({
   resource,
@@ -70,6 +71,8 @@ export default function ResourceManager({
   fields,
   transform,
   details,
+  preview,
+  art,
   canCreate = true,
 }) {
   useDocumentTitle(title)
@@ -119,7 +122,7 @@ export default function ResourceManager({
 
   return (
     <>
-      <PageHeader title={title} description={description} actions={createButton} />
+      <PageHeader art={art} title={title} description={description} actions={createButton} />
 
       {(searchLabel || filters.length > 0) && (
         <div className="mb-4 flex flex-wrap gap-3">
@@ -208,11 +211,12 @@ export default function ResourceManager({
       )}
 
       {dialog?.type === 'create' && (
-        <Modal title={`Add ${noun}`} onClose={close}>
+        <Modal title={`Add ${noun}`} size="drawer" onClose={close}>
           <ResourceForm
             fields={fields}
             record={null}
             transform={transform}
+            preview={preview}
             submitLabel={`Add ${noun}`}
             loading={mutationStatus === 'loading'}
             error={mutationError}
@@ -223,13 +227,14 @@ export default function ResourceManager({
       )}
 
       {dialog?.type === 'edit' && (
-        <Modal title={`Edit ${noun}`} onClose={close}>
+        <Modal title={`Edit ${noun}`} size="drawer" onClose={close}>
           <RecordLoader resource={resource} id={dialog.id}>
             {(record) => (
               <ResourceForm
                 fields={fields}
                 record={record}
                 transform={transform}
+                preview={preview}
                 submitLabel="Save changes"
                 loading={mutationStatus === 'loading'}
                 error={mutationError}
@@ -246,7 +251,7 @@ export default function ResourceManager({
       )}
 
       {dialog?.type === 'view' && (
-        <Modal title={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} details`} onClose={close}>
+        <Modal title={`${noun.charAt(0).toUpperCase()}${noun.slice(1)} details`} size="drawer" onClose={close}>
           <RecordLoader resource={resource} id={dialog.id}>
             {(record) => <Details rows={details(record)} />}
           </RecordLoader>

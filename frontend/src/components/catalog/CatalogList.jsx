@@ -15,7 +15,7 @@ import { FilterSelect } from '../forms/Fields.jsx'
 const NO_OPTIONS = []
 
 /**
- * A searchable, paged public list. `intro` replaces the plain heading. `parent` adds a filter such as
+ * A searchable, paged public list. `intro` replaces the plain heading, `art` draws beside it. `parent` adds a filter such as
  * "departments of one university": { param, catalog, endpointKey, allLabel }.
  */
 export default function CatalogList({
@@ -30,6 +30,7 @@ export default function CatalogList({
   renderItem,
   intro,
   footer,
+  art,
 }) {
   useDocumentTitle(title)
   const dispatch = useDispatch()
@@ -69,6 +70,7 @@ export default function CatalogList({
   if (!enabled) {
     body = (
       <UnavailableState
+        art={art || 'campus'}
         title={`${title} cannot be browsed yet`}
         envName={envName}
         actions={<Button to="/how-it-works" variant="secondary">See how HAGE works</Button>}
@@ -98,7 +100,7 @@ export default function CatalogList({
   } else {
     body = (
       <>
-        <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="stagger grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {items.map((item) => (
             <li key={item._id} className="grid">
               {renderItem(item)}
@@ -112,7 +114,7 @@ export default function CatalogList({
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-      {intro || <PageHeader title={title} description={description} />}
+      {intro || <PageHeader title={title} description={description} art={art} />}
       {enabled && (
         <div className="mb-6 flex flex-wrap gap-3">
           <SearchForm

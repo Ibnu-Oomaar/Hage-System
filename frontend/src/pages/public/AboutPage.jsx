@@ -1,3 +1,4 @@
+import Artwork from '../../components/art/Artwork.jsx'
 import { PageEnd, PageIntro, PageSection, PillLink } from '../../components/layout/PageParts.jsx'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { useStartLink } from '../../hooks/useStartLink.js'
@@ -5,14 +6,17 @@ import { useStartLink } from '../../hooks/useStartLink.js'
 const PURPOSE = [
   {
     title: 'Know yourself',
+    art: 'assessment',
     text: 'An assessment asks about your interests, skills, study strengths, personality and the kind of career you want.',
   },
   {
     title: 'Know your options',
+    art: 'library',
     text: 'Universities, their departments, their faculties and the careers they lead to are kept in one place.',
   },
   {
     title: 'Decide for yourself',
+    art: 'journey',
     text: 'HAGE explains why a faculty may suit you. It advises. It does not choose for you.',
   },
 ]
@@ -54,19 +58,22 @@ export default function AboutPage() {
 
   return (
     <>
-      <PageIntro label="About HAGE" title="What is HAGE?">
+      <PageIntro label="About HAGE" title="What is HAGE?" art="campus">
         HAGE is a university and faculty guidance platform for students in Somaliland. It helps you choose what to study
         with more than guesswork or what happens to be popular.
       </PageIntro>
 
-      <PageSection name="Purpose" title="Its purpose">
+      <PageSection name="Purpose" title="Its purpose" className="max-w-5xl">
         <p className="mx-auto mt-5 max-w-xl text-center leading-7 text-muted">
           Your choice of faculty shapes years of study and often the work that follows. HAGE exists so that you make it
           knowing more about yourself and about what is on offer.
         </p>
-        <ul className="mt-10 grid gap-8 text-center sm:grid-cols-3">
+        <ul className="mt-10 grid gap-5 text-center sm:grid-cols-3">
           {PURPOSE.map((item) => (
-            <li key={item.title}>
+            <li key={item.title} className="lift rounded-3xl border border-line bg-card p-6">
+              <div className="stage mx-auto mb-4 max-w-[14rem]">
+                <Artwork name={item.art} />
+              </div>
               <h3 className="display text-2xl">{item.title}</h3>
               <p className="mt-3 text-sm leading-6 text-muted">{item.text}</p>
             </li>

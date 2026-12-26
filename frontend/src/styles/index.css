@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import './theme.css';
 @import './auth.css';
+@import './art.css';
+@import './motion.css';
 
 @custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
@@ -104,23 +106,94 @@
 
 @layer components {
   .field-control {
-    @apply w-full rounded-lg border border-line bg-raised px-3 py-2.5 text-sm text-ink transition-colors;
+    @apply w-full rounded-xl border border-line bg-raised px-3.5 py-2.5 text-sm text-ink;
+    min-height: 2.875rem;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
   }
 
   .field-control::placeholder {
-    color: color-mix(in srgb, var(--text-secondary) 75%, transparent);
+    color: color-mix(in srgb, var(--text-secondary) 70%, transparent);
   }
 
-  .field-control:focus {
+  .field-control:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--brand-purple) 45%, var(--border-color));
+  }
+
+  .field-control:focus,
+  .field-box:focus-within {
     border-color: var(--brand-purple);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand-purple) 16%, transparent);
   }
 
   .field-control:disabled {
     opacity: 0.6;
   }
 
-  .field-control[aria-invalid='true'] {
+  .field-control[aria-invalid='true'],
+  .field-box[data-invalid='true'] {
     border-color: var(--danger);
+  }
+
+  .field-control[aria-invalid='true']:focus,
+  .field-box[data-invalid='true']:focus-within {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--danger) 16%, transparent);
+  }
+
+  /* A frame around several controls that act as one field. */
+  .field-box {
+    @apply rounded-xl border border-line bg-raised text-ink;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+  }
+
+  /* Our own arrow, so selects match the other fields in every browser. */
+  .field-select {
+    appearance: none;
+    padding-right: 2.5rem;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+      linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+    background-position: right 1.15rem center, right 0.8rem center;
+    background-repeat: no-repeat;
+    background-size: 0.36rem 0.36rem;
+  }
+
+  .switch {
+    appearance: none;
+    position: relative;
+    width: 2.75rem;
+    height: 1.55rem;
+    flex: none;
+    cursor: pointer;
+    border-radius: 999px;
+    background: var(--border-color);
+    transition: background-color 0.2s ease;
+  }
+
+  .switch::after {
+    position: absolute;
+    top: 0.175rem;
+    left: 0.175rem;
+    width: 1.2rem;
+    height: 1.2rem;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 4px rgb(16 24 47 / 30%);
+    content: '';
+    transition: transform 0.2s ease;
+  }
+
+  .switch:checked {
+    background: var(--brand-purple);
+  }
+
+  .switch:checked::after {
+    transform: translateX(1.2rem);
+  }
+
+  .chip {
+    background: color-mix(in srgb, var(--brand-purple) 12%, transparent);
+    color: var(--brand-purple);
   }
 }
 

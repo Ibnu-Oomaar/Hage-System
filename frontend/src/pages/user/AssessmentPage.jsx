@@ -8,9 +8,8 @@ import PageHeader from '../../components/common/PageHeader.jsx'
 import Pagination from '../../components/common/Pagination.jsx'
 import ConfirmDialog from '../../components/feedback/ConfirmDialog.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
-import { Alert, EmptyState, ErrorState } from '../../components/feedback/States.jsx'
+import { EmptyState, ErrorState } from '../../components/feedback/States.jsx'
 import { FilterSelect } from '../../components/forms/Fields.jsx'
-import { isCatalogEnabled } from '../../constants/catalog.js'
 import { ASSESSMENT_STATUSES, PAGE_SIZE } from '../../constants/options.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
@@ -24,7 +23,6 @@ export default function AssessmentPage() {
   const [params, setParams] = useSearchParams()
   const { items, pagination, listStatus, listError, startStatus } = useSelector((state) => state.assessment)
   const [toDelete, setToDelete] = useState(null)
-  const canAnswer = isCatalogEnabled('assessmentQuestions')
   const page = Number(params.get('page')) || 1
   const status = params.get('status') || ''
 
@@ -58,20 +56,14 @@ export default function AssessmentPage() {
     <>
       <PageHeader
         title="Assessment"
-        description="Questions about your interests, skills, study strengths, personality and career preferences."
-        actions={canAnswer && (
+        art="assessment"
+        description="Explore your interests, academic strengths, personal values, and learning and working preferences."
+        actions={
           <Button icon="plus" loading={startStatus === 'loading'} onClick={start}>
             Start a new assessment
           </Button>
-        )}
+        }
       />
-
-      {!canAnswer && (
-        <Alert tone="warning" className="mb-5">
-          The assessment questions are not open to students yet, so a new assessment cannot be answered here. You can
-          still view earlier results below, or ask for quick suggestions under AI guidance.
-        </Alert>
-      )}
 
       <div className="mb-4 flex justify-end">
         <FilterSelect
@@ -89,11 +81,10 @@ export default function AssessmentPage() {
         <LoadingBlock />
       ) : items.length === 0 ? (
         <EmptyState
-          icon="checklist"
+          art="assessment"
           title={status ? 'No assessments with this status' : 'No assessments yet'}
-          actions={!canAnswer && <Button to="/guidance">Open AI guidance</Button>}
         >
-          {canAnswer ? 'Start one when you have about ten quiet minutes.' : 'Your results will appear here.'}
+          Start one when you have about ten quiet minutes.
         </EmptyState>
       ) : (
         <>

@@ -1,24 +1,44 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { humanize } from '../../utils/format.js'
+import Icon from '../common/Icon.jsx'
 
-function Frame({ id, label, hint, error, required, children }) {
+/*
+ * One look for every form field: label row, control, then a message on the left
+ * and a character count on the right. The required mark sits outside the label,
+ * so the field's accessible name stays clean.
+ */
+export function FieldFrame({ id, label, hint, error, required, optional = !required, count, max, aside, children }) {
+  const showCount = count !== undefined && max !== undefined
   return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">
-        {label}
-        {!required && <span className="font-normal text-muted"> (optional)</span>}
-      </label>
+    <div data-invalid={error ? 'true' : undefined}>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <span className="flex min-w-0 items-baseline gap-1">
+          <label htmlFor={id} className="text-sm font-semibold">
+            {label}
+          </label>
+          {required && <span className="text-primary" aria-hidden="true">*</span>}
+        </span>
+        {aside || (optional && <span className="shrink-0 text-xs text-muted">Optional</span>)}
+      </div>
       {children}
-      {error ? (
-        <p id={`${id}-note`} className="mt-1 text-xs text-danger">
-          {error}
-        </p>
-      ) : (
-        hint && (
-          <p id={`${id}-note`} className="mt-1 text-xs text-muted">
-            {hint}
-          </p>
-        )
+      {(error || hint || showCount) && (
+        <div className="mt-1.5 flex items-start justify-between gap-3 text-xs">
+          {error ? (
+            <p id={`${id}-note`} className="flex items-start gap-1.5 font-medium text-danger">
+              <Icon name="info" size={13} className="mt-px" />
+              {error}
+            </p>
+          ) : (
+            <p id={`${id}-note`} className="leading-5 text-muted">
+              {hint}
+            </p>
+          )}
+          {showCount && (
+            <span className={`shrink-0 tabular-nums ${count >= max ? 'font-semibold text-warning' : 'text-muted'}`}>
+              {count}/{max}
+            </span>
+          )}
+        </div>
       )}
     </div>
   )
@@ -26,76 +46,142 @@ function Frame({ id, label, hint, error, required, children }) {
 
 const described = (id, hint, error) => (hint || error ? `${id}-note` : undefined)
 
-export function TextField({ label, hint, error, required = false, ...props }) {
-  const id = useId()
+/** An icon drawn inside the left edge of a control. */
+export function WithIcon({ icon, children }) {
+  if (!icon) return children
   return (
-    <Frame id={id} label={label} hint={hint} error={error} required={required}>
-      <input
-        id={id}
-        className="field-control"
-        required={required}
-        aria-invalid={Boolean(error)}
-        aria-describedby={described(id, hint, error)}
-        {...props}
-      />
-    </Frame>
+    <div className="relative">
+      <span className="pointer-events-none absolute left-3.5 top-[0.875rem] text-muted">
+        <Icon name={icon} size={17} />
+      </span>
+      {children}
+    </div>
   )
 }
 
-export function TextAreaField({ label, hint, error, required = false, rows = 4, ...props }) {
+const counted = (maxLength) => (maxLength >= 100 ? maxLength : undefined)
+
+export function TextField({ label, hint, error, required = false, icon, maxLength, value, trailing, ...props }) {
+  const id = useId()
+  const max = counted(maxLength)
+  return (
+    <FieldFrame
+      id={id}
+      label={label}
+      hint={hint}
+      error={error}
+      required={required}
+      max={max}
+      count={max && String(value ?? '').length}
+    >
+      <div className="relative">
+        <WithIcon icon={icon}>
+          <input
+            id={id}
+            className={`field-control ${icon ? '!pl-10' : ''} ${trailing ? '!pr-12' : ''}`}
+            required={required}
+            aria-invalid={Boolean(error)}
+            aria-describedby={described(id, hint, error)}
+            maxLength={maxLength}
+            value={value}
+            {...props}
+          />
+        </WithIcon>
+        {trailing && <span className="absolute right-1.5 top-1/2 flex -translate-y-1/2">{trailing}</span>}
+      </div>
+    </FieldFrame>
+  )
+}
+
+/** A password box with its own show and hide button. */
+export function PasswordInput({ label, ...props }) {
+  const [visible, setVisible] = useState(false)
+  return (
+    <TextField
+      label={label}
+      icon="lock"
+      {...props}
+      type={visible ? 'text' : 'password'}
+      trailing={
+        <button
+          type="button"
+          className="rounded-lg p-2 text-muted hover:bg-card hover:text-ink"
+          aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+          aria-pressed={visible}
+          onClick={() => setVisible((current) => !current)}
+        >
+          <Icon name={visible ? 'eyeOff' : 'eye'} size={17} />
+        </button>
+      }
+    />
+  )
+}
+
+export function TextAreaField({ label, hint, error, required = false, rows = 4, maxLength, value, ...props }) {
   const id = useId()
   return (
-    <Frame id={id} label={label} hint={hint} error={error} required={required}>
+    <FieldFrame
+      id={id}
+      label={label}
+      hint={hint}
+      error={error}
+      required={required}
+      max={maxLength}
+      count={maxLength && String(value ?? '').length}
+    >
       <textarea
         id={id}
-        className="field-control"
+        className="field-control resize-y leading-6"
         rows={rows}
         required={required}
         aria-invalid={Boolean(error)}
         aria-describedby={described(id, hint, error)}
+        maxLength={maxLength}
+        value={value}
         {...props}
       />
-    </Frame>
+    </FieldFrame>
   )
 }
 
 /** `options` is a list of strings or of { value, label }. */
-export function SelectField({ label, hint, error, required = false, options, placeholder, ...props }) {
+export function SelectField({ label, hint, error, required = false, options, placeholder, icon, ...props }) {
   const id = useId()
   return (
-    <Frame id={id} label={label} hint={hint} error={error} required={required}>
-      <select
-        id={id}
-        className="field-control"
-        required={required}
-        aria-invalid={Boolean(error)}
-        aria-describedby={described(id, hint, error)}
-        {...props}
-      >
-        {placeholder !== undefined && <option value="">{placeholder}</option>}
-        {options.map((option) => {
-          const value = typeof option === 'string' ? option : option.value
-          return (
-            <option key={value} value={value}>
-              {typeof option === 'string' ? humanize(option) : option.label}
-            </option>
-          )
-        })}
-      </select>
-    </Frame>
+    <FieldFrame id={id} label={label} hint={hint} error={error} required={required}>
+      <WithIcon icon={icon}>
+        <select
+          id={id}
+          className={`field-control field-select ${icon ? '!pl-10' : ''}`}
+          required={required}
+          aria-invalid={Boolean(error)}
+          aria-describedby={described(id, hint, error)}
+          {...props}
+        >
+          {placeholder !== undefined && <option value="">{placeholder}</option>}
+          {options.map((option) => {
+            const value = typeof option === 'string' ? option : option.value
+            return (
+              <option key={value} value={value}>
+                {typeof option === 'string' ? humanize(option) : option.label}
+              </option>
+            )
+          })}
+        </select>
+      </WithIcon>
+    </FieldFrame>
   )
 }
 
-export function CheckboxField({ label, checked, onChange }) {
+/** An on/off setting, shown as a switch. */
+export function CheckboxField({ label, hint, checked, onChange }) {
   return (
-    <label className="flex items-center gap-2.5 text-sm font-medium">
-      <input
-        type="checkbox"
-        className="size-4 accent-[var(--brand-purple)]"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      {label}
+    <label className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-line bg-raised px-4 py-3">
+      <span className="min-w-0">
+        <span className="block text-sm font-semibold">{label}</span>
+        {hint && <span className="block text-xs leading-5 text-muted">{hint}</span>}
+      </span>
+      <input type="checkbox" className="switch" checked={checked} onChange={(event) => onChange(event.target.checked)} />
     </label>
   )
 }
@@ -105,7 +191,7 @@ export function FilterSelect({ label, value, onChange, options, allLabel }) {
   return (
     <label className="block">
       <span className="sr-only">{label}</span>
-      <select className="field-control !w-auto max-w-56" value={value} onChange={(event) => onChange(event.target.value)}>
+      <select className="field-control field-select !w-auto max-w-56" value={value} onChange={(event) => onChange(event.target.value)}>
         <option value="">{allLabel}</option>
         {options.map((option) => {
           const optionValue = typeof option === 'string' ? option : option.value

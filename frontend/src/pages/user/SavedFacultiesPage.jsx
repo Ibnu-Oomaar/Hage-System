@@ -48,6 +48,7 @@ export default function SavedFacultiesPage() {
     <>
       <PageHeader
         title="Saved faculties"
+        art="library"
         description="Your shortlist."
         actions={
           <Button to="/compare" variant="secondary" icon="compare">
@@ -61,7 +62,7 @@ export default function SavedFacultiesPage() {
       ) : listStatus !== 'succeeded' ? (
         <LoadingBlock />
       ) : saved.length === 0 ? (
-        <EmptyState icon="bookmark" title="Nothing saved yet" actions={<Button to="/recommendations">See recommendations</Button>}>
+        <EmptyState art="library" title="Nothing saved yet" actions={<Button to="/recommendations">See recommendations</Button>}>
           Choose Save on any faculty to keep it here.
         </EmptyState>
       ) : (

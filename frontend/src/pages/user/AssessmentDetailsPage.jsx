@@ -1,66 +1,92 @@
 import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import QuestionFlow from '../../components/assessment/QuestionFlow.jsx'
 import Button from '../../components/common/Button.jsx'
 import Card, { CardTitle } from '../../components/common/Card.jsx'
 import PageHeader from '../../components/common/PageHeader.jsx'
 import RichText from '../../components/common/RichText.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
-import { Alert, EmptyState, ErrorState, UnavailableState } from '../../components/feedback/States.jsx'
-import { isCatalogEnabled } from '../../constants/catalog.js'
-import { QUESTION_CATEGORIES } from '../../constants/options.js'
+import { EmptyState, ErrorState } from '../../components/feedback/States.jsx'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
-import { notify } from '../../redux/shared/notificationSlice.js'
 import { fetchAssessment, fetchQuestions } from '../../redux/user/assessmentSlice.js'
-import { generateRecommendation } from '../../redux/user/recommendationSlice.js'
 import { formatDateTime, humanize } from '../../utils/format.js'
 
-function Results({ assessment }) {
-  const dispatch = useDispatch()
-  const navigate = useNavigate()
-  const generating = useSelector((state) => state.recommendation.generateStatus) === 'loading'
-  const scores = QUESTION_CATEGORIES.map((category) => [category, assessment.categoryScores?.[category] || 0])
-  const highest = Math.max(1, ...scores.map(([, value]) => value))
+const RIASEC_DIMENSIONS = ['REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL']
+const SECTION_SCORES = [
+  ['ACADEMIC_STRENGTH', 'Academic strengths'],
+  ['PERSONAL_VALUES', 'Personal values'],
+  ['PREFERENCES', 'Preferences'],
+]
+const LEGACY_SCORE_FIELDS = [
+  ['INTEREST', 'Interest'],
+  ['SKILLS', 'Skills'],
+  ['ACADEMIC_STRENGTH', 'Academic strength'],
+  ['PERSONALITY', 'Personality'],
+  ['CAREER_PREFERENCE', 'Career preference'],
+]
 
-  async function generate() {
-    try {
-      const recommendation = await dispatch(generateRecommendation(assessment._id)).unwrap()
-      navigate(`/recommendations/${recommendation._id}`)
-    } catch (error) {
-      if (error?.message) dispatch(notify(error.message, 'error'))
-    }
-  }
+function Results({ assessment }) {
+  const recommendation = assessment.recommendation
+  const recommendedFaculties = recommendation?.recommendedFaculties || []
+  const isCurrentAssessment = assessment.assessmentVersion === 'CURRENT'
+  const riasecHighest = Math.max(1, ...RIASEC_DIMENSIONS.map((dimension) => assessment.riasecScores?.[dimension] || 0))
 
   return (
     <>
       <PageHeader
         title="Your assessment results"
         description={`Completed ${formatDateTime(assessment.completedAt)}`}
-        actions={
-          <Button icon="spark" loading={generating} onClick={generate}>
-            Get faculty recommendations
-          </Button>
-        }
+        actions={recommendation && <Button to={`/recommendations/${recommendation._id}`} icon="spark">Explore universities</Button>}
       />
-      {generating && <Alert className="mb-4">Matching faculties to your answers. This can take up to a minute.</Alert>}
 
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
         <Card className="h-fit">
-          <CardTitle>Scores</CardTitle>
-          <dl className="space-y-3">
-            {scores.map(([category, value]) => (
-              <div key={category}>
-                <div className="flex justify-between text-sm">
-                  <dt>{humanize(category)}</dt>
-                  <dd className="font-semibold">{value}</dd>
-                </div>
-                <div className="mt-1 h-1.5 rounded-full bg-page" aria-hidden="true">
-                  <div className="h-full rounded-full bg-accent" style={{ width: `${(value / highest) * 100}%` }} />
-                </div>
-              </div>
-            ))}
-          </dl>
+          <CardTitle>Assessment scores</CardTitle>
+          {isCurrentAssessment ? (
+            <>
+              <h3 className="mb-2 text-sm font-semibold">RIASEC interests</h3>
+              <dl className="space-y-3">
+                {RIASEC_DIMENSIONS.map((dimension) => {
+                  const value = assessment.riasecScores?.[dimension] || 0
+                  return (
+                    <div key={dimension}>
+                      <div className="flex justify-between text-sm">
+                        <dt>{humanize(dimension)}</dt>
+                        <dd className="font-semibold">{value}</dd>
+                      </div>
+                      <div className="mt-1 h-1.5 rounded-full bg-page" aria-hidden="true">
+                        <div className="h-full rounded-full bg-accent" style={{ width: `${(value / riasecHighest) * 100}%` }} />
+                      </div>
+                    </div>
+                  )
+                })}
+              </dl>
+              <h3 className="mb-2 mt-5 border-t border-line pt-4 text-sm font-semibold">Other section scores</h3>
+              <dl className="space-y-2 text-sm">
+                {SECTION_SCORES.map(([section, label]) => (
+                  <div key={section} className="flex justify-between gap-3">
+                    <dt>{label}</dt>
+                    <dd className="font-semibold">{assessment.sectionScores?.[section] || 0}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ) : (
+            <>
+              <p className="mb-3 text-xs leading-5 text-muted">
+                This result was completed under HAGE’s previous assessment format and is kept for your history.
+              </p>
+              <dl className="space-y-2 text-sm">
+                {LEGACY_SCORE_FIELDS.map(([key, label]) => (
+                  <div key={key} className="flex justify-between gap-3">
+                    <dt>{label}</dt>
+                    <dd className="font-semibold">{assessment.categoryScores?.[key] || 0}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
           <p className="mt-4 border-t border-line pt-3 text-sm">
             Total score <strong>{assessment.totalScore}</strong>
           </p>
@@ -74,10 +100,41 @@ function Results({ assessment }) {
               <p className="mt-4 text-xs text-muted">Written by AI from your answers. Treat it as guidance.</p>
             </>
           ) : (
-            <p className="text-sm text-muted">No written analysis was produced. Your scores are still saved.</p>
+            <p className="text-sm text-muted">No AI analysis is available for this earlier assessment.</p>
           )}
         </Card>
       </div>
+
+      {recommendation && (
+        <Card className="mt-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <CardTitle>Faculty recommendations</CardTitle>
+              <p className="mt-1 text-sm text-muted">Recommendations are based on your complete assessment. You choose the university.</p>
+            </div>
+            <Button to={`/recommendations/${recommendation._id}`} variant="secondary" size="sm">
+              Compare universities
+            </Button>
+          </div>
+          {recommendedFaculties.length === 0 ? (
+            <p className="text-sm text-muted">{recommendation.aiExplanation}</p>
+          ) : (
+            <ol className="mt-3 space-y-3">
+              {recommendedFaculties.map((entry, index) => (
+                <li key={entry.faculty?._id || index} className="rounded-xl border border-line p-4">
+                  <h3 className="font-semibold">{entry.faculty?.name || 'Faculty no longer available'}</h3>
+                  <p className="mt-1 text-sm leading-6 text-muted">{entry.reason}</p>
+                  {index === 0 && entry.offeringFaculties?.length > 0 && (
+                    <p className="mt-2 text-xs font-medium text-primary">
+                      Available at {entry.offeringFaculties.map((offer) => offer.department?.university?.name).filter(Boolean).join(', ')}
+                    </p>
+                  )}
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      )}
 
       {assessment.answers?.length > 0 && (
         <Card className="mt-4">
@@ -111,7 +168,6 @@ export default function AssessmentDetailsPage() {
   const { current, currentStatus, currentError, questions, questionsStatus, questionsError } = useSelector(
     (state) => state.assessment,
   )
-  const canAnswer = isCatalogEnabled('assessmentQuestions')
   const unfinished = current?.status === 'IN_PROGRESS'
 
   const load = useCallback(() => {
@@ -120,8 +176,8 @@ export default function AssessmentDetailsPage() {
   useEffect(load, [load])
 
   useEffect(() => {
-    if (unfinished && canAnswer) dispatch(fetchQuestions())
-  }, [canAnswer, dispatch, unfinished])
+    if (unfinished) dispatch(fetchQuestions())
+  }, [dispatch, unfinished])
 
   if (currentStatus === 'failed') {
     return <ErrorState error={currentError} onRetry={load} actions={<Button to="/assessment">All assessments</Button>} />
@@ -130,17 +186,6 @@ export default function AssessmentDetailsPage() {
   if (currentStatus !== 'succeeded' || current?._id !== assessmentId) return <LoadingBlock />
   if (!unfinished) return <Results assessment={current} />
 
-  if (!canAnswer) {
-    return (
-      <UnavailableState
-        title="This assessment cannot be continued yet"
-        envName="VITE_ASSESSMENT_QUESTIONS_ENDPOINT"
-        actions={<Button to="/assessment">All assessments</Button>}
-      >
-        The assessment questions are not open to students yet. Your saved answers are kept.
-      </UnavailableState>
-    )
-  }
   if (questionsStatus === 'failed') {
     return <ErrorState error={questionsError} onRetry={() => dispatch(fetchQuestions())} />
   }

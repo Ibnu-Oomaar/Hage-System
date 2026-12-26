@@ -60,7 +60,7 @@ export function validate(fields, values, record) {
       errors[field.name] = `${field.label} can be changed but not removed.`
     } else if (empty) continue
     else if (field.type === 'email' && !isEmail(text)) errors[field.name] = 'Enter a full email address.'
-    else if (field.type === 'url' && !/^https?:\/\/\S+$/i.test(text)) errors[field.name] = 'Start the address with http:// or https://.'
+    else if ((field.type === 'url' || field.type === 'image') && !/^https?:\/\/\S+$/i.test(text)) errors[field.name] = 'Start the address with http:// or https://.'
     else if (field.type === 'number') {
       const number = Number(text)
       if (!Number.isInteger(number)) errors[field.name] = 'Enter a whole number.'

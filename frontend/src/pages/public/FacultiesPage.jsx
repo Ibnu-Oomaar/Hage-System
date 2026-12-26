@@ -19,6 +19,7 @@ export default function FacultiesPage() {
       endpointKey="faculties"
       envName="VITE_FACULTIES_ENDPOINT"
       title="Faculties"
+      art="library"
       noun="faculties"
       description="What you can study. Open a faculty to see where it is taught, then save or compare it."
       unavailableText="The faculty list is not open to visitors yet. Signed-in students can still ask for AI faculty suggestions."

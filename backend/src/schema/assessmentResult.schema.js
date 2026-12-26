@@ -65,6 +65,28 @@ const assessmentResultSchema = new mongoose.Schema(
             },
         },
 
+        riasecScores: {
+            REALISTIC: { type: Number, default: 0, min: 0 },
+            INVESTIGATIVE: { type: Number, default: 0, min: 0 },
+            ARTISTIC: { type: Number, default: 0, min: 0 },
+            SOCIAL: { type: Number, default: 0, min: 0 },
+            ENTERPRISING: { type: Number, default: 0, min: 0 },
+            CONVENTIONAL: { type: Number, default: 0, min: 0 },
+        },
+
+        sectionScores: {
+            RIASEC: { type: Number, default: 0, min: 0 },
+            ACADEMIC_STRENGTH: { type: Number, default: 0, min: 0 },
+            PERSONAL_VALUES: { type: Number, default: 0, min: 0 },
+            PREFERENCES: { type: Number, default: 0, min: 0 },
+        },
+
+        assessmentVersion: {
+            type: String,
+            enum: ['CURRENT', null],
+            default: null,
+        },
+
         totalScore: {
             type: Number,
             default: 0,
@@ -76,6 +98,12 @@ const assessmentResultSchema = new mongoose.Schema(
             trim: true,
             default: null,
             maxlength: 5000,
+        },
+
+        recommendation: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'AIRecommendation',
+            default: null,
         },
 
         status: {

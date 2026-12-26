@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { LoadingBlock } from '../components/feedback/Spinner.jsx'
 import Footer from '../components/layout/Footer.jsx'
 import PublicNavbar from '../components/navigation/PublicNavbar.jsx'
+import { usePageEnter } from '../hooks/usePageEnter.js'
 import { getUserProfile } from '../redux/user/userProfileSlice.js'
 import { selectUserSession } from '../redux/user/userSelectors.js'
 import { hasSessionHint } from '../utils/sessionHint.js'
@@ -11,7 +12,9 @@ import { hasSessionHint } from '../utils/sessionHint.js'
 export default function PublicLayout() {
   const dispatch = useDispatch()
   const session = useSelector(selectUserSession)
-  const home = useLocation().pathname === '/'
+  const { pathname } = useLocation()
+  const home = pathname === '/'
+  const page = usePageEnter(pathname)
 
   useEffect(() => {
     if (session === 'unknown' && hasSessionHint('user')) dispatch(getUserProfile())
@@ -23,7 +26,7 @@ export default function PublicLayout() {
         Skip to content
       </a>
       <PublicNavbar />
-      <main id="main" className={`flex-1 ${home ? '' : 'pt-20'}`}>
+      <main id="main" ref={page} className={`flex-1 overflow-x-clip ${home ? '' : 'pt-20'}`}>
         {/* Keeps the navigation on screen while a page loads. */}
         <Suspense fallback={<LoadingBlock className="min-h-svh" />}>
           <Outlet />

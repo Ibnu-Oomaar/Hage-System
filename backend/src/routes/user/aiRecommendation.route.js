@@ -2,9 +2,9 @@ import express from 'express';
 
 import {
     deleteAIRecommendation,
-    generateAIRecommendations,
     getAIRecommendationById,
     getAllAIRecommendations,
+    selectRecommendationUniversity,
     updateAIRecommendationStatus,
 } from '../../controllers/user/aiRecommendation.controller.js';
 
@@ -16,9 +16,9 @@ const router = express.Router();
 router.use(userAuthMiddleware);
 
 // AI RECOMMENDATION ROUTES
-router.post('/generate', generateAIRecommendations);
-
 router.get('/', getAllAIRecommendations);
+
+router.patch('/:recommendationId/selection', selectRecommendationUniversity);
 
 router.get('/:recommendationId', getAIRecommendationById);
 

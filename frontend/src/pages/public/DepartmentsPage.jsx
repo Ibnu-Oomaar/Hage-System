@@ -17,6 +17,7 @@ export default function DepartmentsPage() {
       endpointKey="departments"
       envName="VITE_DEPARTMENTS_ENDPOINT"
       title="Departments"
+      art="library"
       noun="departments"
       description="The departments inside each university."
       unavailableText="The department list is not open to visitors yet. Faculties that HAGE recommends to you will still show their department."

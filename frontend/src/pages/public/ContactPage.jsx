@@ -32,11 +32,15 @@ function MessageForm() {
   }
 
   return (
-    <Card as="form" onSubmit={send} className="space-y-4 text-left">
-      <TextField label="Your name" required autoComplete="name" value={message.name} onChange={set('name')} />
-      <TextField label="Subject" maxLength={120} value={message.subject} onChange={set('subject')} />
-      <TextAreaField label="Message" required rows={5} maxLength={1500} value={message.body} onChange={set('body')} />
-      <Button type="submit" icon="send">Write the email</Button>
+    <Card as="form" onSubmit={send} className="space-y-4 text-left sm:p-7">
+      <div className="border-b border-line pb-4">
+        <h3 className="text-lg font-semibold">Write to HAGE</h3>
+        <p className="break-words text-sm leading-6 text-muted">Sent from your own email app to {CONTACT.email}.</p>
+      </div>
+      <TextField label="Your name" icon="user" required autoComplete="name" maxLength={80} value={message.name} onChange={set('name')} />
+      <TextField label="Subject" icon="mail" maxLength={120} value={message.subject} onChange={set('subject')} />
+      <TextAreaField label="Message" required rows={6} maxLength={1500} value={message.body} onChange={set('body')} />
+      <Button type="submit" icon="send" className="w-full">Write the email</Button>
       {opened && (
         <p role="status" className="text-sm leading-6 text-muted">
           Your email app should open with the message filled in. It is sent only when you press send there.
@@ -72,7 +76,7 @@ export default function ContactPage() {
 
   return (
     <>
-      <PageIntro label="Contact Us" title="Get in touch">
+      <PageIntro label="Contact Us" title="Get in touch" art="contact">
         Questions, corrections to information about a university, or problems with your account.
       </PageIntro>
 

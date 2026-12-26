@@ -1,6 +1,6 @@
 # HAGE frontend: completion report
 
-25 December 2026
+26 December 2026
 
 Only the `frontend` folder was changed. The backend was read but not edited. Nothing was committed, pushed or deployed.
 
@@ -45,6 +45,22 @@ Only the `frontend` folder was changed. The backend was read but not edited. Not
 - Blue verified tick for accounts with a verified email
 - Light, dark and system themes
 - Phone, tablet and desktop layouts
+- Pictures on the public pages, dashboards, page headers, cards and empty screens
+- Page, scroll and hover animations, switched off for people who ask their device for less motion
+
+### Pictures
+
+The pictures are original drawings made in code for HAGE. They are not photographs. To use your own photo for one of them, see `src/constants/photos.js`.
+
+University, department, faculty and advisor pictures come from the image address an admin types in. The backend has no file upload, so there is no upload button.
+
+### Forms
+
+- **Admin:** forms open in a side panel, grouped into sections, with a preview of the record, character counts, a picture preview and errors next to each field
+- **Sign in and register:** new split layout, show or hide password, live password rules
+- **AI guidance:** interests, strengths, subjects and goals are added as tags, with quick suggestions
+- **Assessment:** one question at a time, large answer cards and a jump list
+- **AI chat, change password, contact:** redesigned, with the same limits the backend applies
 
 ## 3. Redux slices (25)
 
@@ -94,6 +110,7 @@ The screens for these are built. Each says it is not open yet and shows no made-
 | Main flows in a real browser (production build) | 29 of 29 passed |
 | Public pages, light and dark, desktop and phone (production build) | 9 of 9 passed |
 | Catalog screens, using the admin routes as stand-ins | 13 of 13 passed |
+| Screenshots of the main pages and forms, desktop and phone, light and dark | Checked by eye |
 
 Not tested with the real services: Gemini AI replies, sending real email (both were faked) and Google sign-in.
 

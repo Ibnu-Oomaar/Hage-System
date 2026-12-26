@@ -80,7 +80,7 @@ export default function DashboardPage() {
   }, [dispatch])
   useEffect(load, [load])
 
-  const greeting = <Greeting name={profile?.firstName}>You have full access to everything in HAGE.</Greeting>
+  const greeting = <Greeting name={profile?.firstName} art="advisors">You have full access to everything in HAGE.</Greeting>
 
   if (status === 'failed') return <>{greeting}<ErrorState error={error} onRetry={load} /></>
   if (!data) return <>{greeting}<LoadingBlock /></>
@@ -96,7 +96,7 @@ export default function DashboardPage() {
     <>
       {greeting}
 
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
+      <div className="stagger grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
         <HeroCard
           className="xl:col-span-4"
           label="Students"

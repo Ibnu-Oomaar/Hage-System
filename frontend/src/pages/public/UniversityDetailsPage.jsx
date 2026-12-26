@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useParams } from 'react-router-dom'
+import Cover from '../../components/art/Cover.jsx'
 import { DepartmentCard } from '../../components/catalog/Cards.jsx'
 import CompareBar from '../../components/catalog/CompareBar.jsx'
 import DetailFrame from '../../components/catalog/DetailFrame.jsx'
@@ -72,9 +73,7 @@ export default function UniversityDetailsPage() {
     >
       {university && (
         <article>
-          {safeUrl(university.coverImage) && (
-            <RemoteImage src={university.coverImage} className="mb-6 h-48 w-full rounded-2xl sm:h-64" />
-          )}
+          <Cover src={university.coverImage} art="campus" className="rise mb-6 h-52 w-full rounded-3xl sm:h-72" />
           <header className="mb-6 flex items-center gap-4">
             <RemoteImage src={university.logo} fit="contain" className="size-16 shrink-0 rounded-2xl border border-line" />
             <h1 className="text-3xl font-semibold sm:text-4xl">{university.name}</h1>

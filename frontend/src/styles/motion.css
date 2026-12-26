@@ -1,0 +1,231 @@
+/* Entrances, hover responses and the decorative surfaces they happen on. */
+@layer components {
+  .rise {
+    animation: rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) var(--rise-delay, 0ms) backwards;
+  }
+
+  .stagger > * {
+    animation: rise 0.65s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+  .stagger > *:nth-child(2) { animation-delay: 70ms; }
+  .stagger > *:nth-child(3) { animation-delay: 140ms; }
+  .stagger > *:nth-child(4) { animation-delay: 210ms; }
+  .stagger > *:nth-child(5) { animation-delay: 280ms; }
+  .stagger > *:nth-child(n + 6) { animation-delay: 350ms; }
+
+  .reveal {
+    opacity: 0;
+    transition:
+      opacity 0.7s ease,
+      transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .reveal-below { transform: translateY(32px); }
+  .reveal-left { transform: translateX(-32px); }
+  .reveal-right { transform: translateX(32px); }
+  .reveal-zoom { transform: scale(0.94); }
+  .reveal.is-shown {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* Opacity only at the end, so nothing fixed inside a page is displaced. */
+  .page-enter {
+    animation: page-in 0.45s ease backwards;
+  }
+
+  .bar-grow {
+    transform-origin: left;
+    animation: bar-grow 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.2s backwards;
+  }
+  .column-grow {
+    transform-origin: bottom;
+    animation: column-grow 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
+  .lift {
+    transition:
+      transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1),
+      box-shadow 0.3s ease,
+      border-color 0.2s ease;
+  }
+  .lift:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 28px 44px -28px color-mix(in srgb, var(--brand-purple) 60%, transparent);
+  }
+
+  .zoom > * {
+    transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .lift:hover .zoom > * {
+    transform: scale(1.07);
+  }
+
+  .cover-art {
+    background: linear-gradient(
+      155deg,
+      color-mix(in srgb, var(--brand-purple) 14%, var(--page-bg)),
+      color-mix(in srgb, var(--brand-teal) 16%, var(--page-bg))
+    );
+  }
+
+  /* The banner at the top of signed-in pages. */
+  .banner {
+    position: relative;
+    isolation: isolate;
+    background:
+      radial-gradient(90% 160% at 100% 0%, color-mix(in srgb, var(--brand-purple) 16%, transparent), transparent 60%),
+      radial-gradient(70% 140% at 68% 120%, color-mix(in srgb, var(--brand-teal) 16%, transparent), transparent 62%),
+      var(--surface);
+  }
+  .banner::before,
+  .stage::before {
+    position: absolute;
+    z-index: -1;
+    background-image: radial-gradient(color-mix(in srgb, var(--brand-purple) 28%, transparent) 1px, transparent 1px);
+    background-size: 18px 18px;
+    content: '';
+    pointer-events: none;
+  }
+  .banner::before {
+    inset: 0;
+    mask-image: linear-gradient(100deg, transparent 45%, #000);
+  }
+
+  /* A soft light behind a large drawing. */
+  .stage {
+    position: relative;
+    isolation: isolate;
+  }
+  .stage::before {
+    inset: -6% 0;
+    mask-image: radial-gradient(closest-side, #000 20%, transparent);
+  }
+  .stage::after {
+    position: absolute;
+    inset: 4% 8%;
+    z-index: -1;
+    background: radial-gradient(
+      closest-side,
+      color-mix(in srgb, var(--brand-purple) 20%, transparent),
+      color-mix(in srgb, var(--brand-teal) 10%, transparent) 55%,
+      transparent
+    );
+    content: '';
+    pointer-events: none;
+  }
+
+  .step-mark {
+    display: inline-flex;
+    border: 1px solid color-mix(in srgb, var(--brand-purple) 35%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--brand-purple) 10%, transparent);
+    padding: 0.35rem 0.9rem;
+    color: var(--brand-purple);
+  }
+
+  /* The closing call to action on public pages. */
+  .cta {
+    background:
+      radial-gradient(70% 120% at 8% 0%, rgb(99 91 219 / 0.6), transparent 65%),
+      radial-gradient(60% 110% at 95% 100%, rgb(32 191 169 / 0.45), transparent 65%),
+      #10182f;
+  }
+  :root[data-theme='dark'] .cta {
+    box-shadow: inset 0 0 0 1px #262626;
+    background:
+      radial-gradient(70% 120% at 8% 0%, rgb(145 139 255 / 0.3), transparent 65%),
+      radial-gradient(60% 110% at 95% 100%, rgb(64 216 192 / 0.22), transparent 65%),
+      #111111;
+  }
+}
+
+/* These sit outside the layer to win over the pill styles they recolour. */
+.cta .pill-dark {
+  border: 0;
+  background: #635bdb;
+}
+.cta .pill-light {
+  background: rgb(255 255 255 / 0.1);
+  border-color: rgb(255 255 255 / 0.28);
+}
+
+.modal-drawer[open] {
+  animation: drawer-in 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.modal-pop[open] {
+  animation: pop-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+dialog[open]::backdrop {
+  animation: page-in 0.3s ease;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bar-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes column-grow {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .lift:hover,
+  .lift:hover .zoom > * {
+    transform: none;
+  }
+}
+
+/* Three dots while the AI writes. */
+.typing {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--border-color);
+  border-radius: 1rem;
+  border-bottom-left-radius: 0.25rem;
+}
+
+.typing i {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: var(--brand-purple);
+  animation: typing 1.2s ease-in-out infinite;
+}
+
+.typing i:nth-child(2) { animation-delay: 0.15s; }
+.typing i:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes typing {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-0.25rem); }
+}

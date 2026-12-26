@@ -27,11 +27,11 @@ const GROUPS = [
     items: [
       [
         'What does the assessment ask about?',
-        'Your interests, skills, academic strengths, personality and career preferences.',
+        'Your six RIASEC interests, academic subjects in which you feel strongest, personal values, and preferred learning and working environments.',
       ],
       [
         'How are faculties recommended to me?',
-        'HAGE compares the words in your assessment answers with each faculty’s description and career paths, and shows up to five with a match percentage. An AI model then explains the result in plain language. The percentage measures that overlap, not your chance of success.',
+        'After you complete all four question sections, AI analyzes your complete answers and scores, then recommends only faculties in HAGE’s database and explains the fit. HAGE lists actual Somaliland universities offering the recommended faculty so you can compare them and choose.',
       ],
       [
         'Does the AI decide what I should study?',
@@ -71,7 +71,7 @@ export default function FaqPage() {
 
   return (
     <>
-      <PageIntro label="FAQ" title="Common questions">
+      <PageIntro label="FAQ" title="Common questions" art="questions">
         Short answers about accounts, the assessment, the AI and the information on HAGE.
       </PageIntro>
 

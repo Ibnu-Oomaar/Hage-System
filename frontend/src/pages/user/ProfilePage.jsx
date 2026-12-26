@@ -15,7 +15,7 @@ export default function ProfilePage() {
 
   return (
     <>
-      <PageHeader title="Profile" />
+      <PageHeader art="secure" title="Profile" description="Your account details and password." />
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <AccountDetails
           account={account}

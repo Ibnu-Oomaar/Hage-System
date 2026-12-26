@@ -132,6 +132,7 @@ export default function ComparePage() {
   return (
     <>
       <PageHeader
+        art="compare"
         title="Compare"
         description={`Choose two to ${COMPARE_LIMIT} and see them side by side. You can pick from faculties you saved or were recommended.`}
       />

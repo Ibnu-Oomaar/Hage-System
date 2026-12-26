@@ -1,12 +1,19 @@
+import Artwork from '../art/Artwork.jsx'
 import Button from '../common/Button.jsx'
 import Icon from '../common/Icon.jsx'
 
-function StateFrame({ icon, title, children, actions, tone = 'text-primary', role }) {
+function StateFrame({ icon, art, title, children, actions, tone = 'text-primary', role }) {
   return (
     <div className="rounded-2xl border border-dashed border-line px-5 py-10 text-center" role={role}>
-      <span className={`mx-auto mb-3 flex size-11 items-center justify-center rounded-xl bg-card ${tone}`}>
-        <Icon name={icon} size={21} />
-      </span>
+      {art ? (
+        <div className="stage mx-auto mb-4 max-w-[15rem]">
+          <Artwork name={art} />
+        </div>
+      ) : (
+        <span className={`mx-auto mb-3 flex size-11 items-center justify-center rounded-xl bg-card ${tone}`}>
+          <Icon name={icon} size={21} />
+        </span>
+      )}
       <h2 className="text-lg font-semibold">{title}</h2>
       {children && <div className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-muted">{children}</div>}
       {actions && <div className="mt-5 flex flex-wrap justify-center gap-2">{actions}</div>}
@@ -14,9 +21,9 @@ function StateFrame({ icon, title, children, actions, tone = 'text-primary', rol
   )
 }
 
-export function EmptyState({ icon = 'layers', title, children, actions }) {
+export function EmptyState({ icon = 'layers', art, title, children, actions }) {
   return (
-    <StateFrame icon={icon} title={title} actions={actions}>
+    <StateFrame icon={icon} art={art} title={title} actions={actions}>
       {children}
     </StateFrame>
   )
@@ -46,9 +53,9 @@ export function ErrorState({ title = 'This could not be loaded', error, onRetry,
 }
 
 /** For screens whose data the backend does not serve yet. */
-export function UnavailableState({ title, children, actions, envName }) {
+export function UnavailableState({ title, children, actions, envName, art }) {
   return (
-    <StateFrame icon="info" title={title} actions={actions}>
+    <StateFrame icon="info" art={art} title={title} actions={actions}>
       {children}
       {import.meta.env.DEV && envName && (
         <p className="mt-3 rounded-lg bg-card px-3 py-2 text-xs">

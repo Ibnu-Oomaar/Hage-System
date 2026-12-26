@@ -12,7 +12,7 @@ export default function AccountPage() {
 
   return (
     <>
-      <PageHeader title="My account" />
+      <PageHeader art="secure" title="My account" description="Your administrator details and password." />
       <div className="grid gap-4 lg:grid-cols-[1fr_22rem]">
         <AccountDetails account={account} />
         <div className="h-fit">

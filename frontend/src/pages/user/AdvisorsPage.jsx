@@ -95,7 +95,7 @@ export default function AdvisorsPage() {
 
   return (
     <>
-      <PageHeader title="Career advisors" description="People you can contact about what to study and where it can lead." />
+      <PageHeader art="advisors" title="Career advisors" description="People you can contact about what to study and where it can lead." />
       {isCatalogEnabled('careerAdvisors') ? (
         <Directory />
       ) : (

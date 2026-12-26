@@ -1,19 +1,19 @@
 # Backend gaps and issues
 
-The frontend work did not change the backend. These are for you to decide on.
+These notes describe remaining gaps in student-facing catalog functionality.
 
 ## Missing read-only routes for students
 
-Universities, departments, faculties, career paths, career advisors and assessment questions are only served
-under `/api/admin/*`. Until public or student routes exist, visitors cannot browse the catalog and students cannot
-take the assessment (so there are no recommendations to compare either).
+Universities, departments, faculties, career paths and career advisors are only served under `/api/admin/*`.
+The assessment questions have an authenticated student route at
+`/api/user/assessment-results/questions`; students can take the assessment when it is published, open, and has
+active questions for all four sections and all six scored RIASEC dimensions.
 
 For each new route:
 
 - answer in the same shape as the admin route,
 - return only `ACTIVE` records,
 - leave out `createdBy` and other internal fields,
-- for assessment questions, leave out each option's `score`,
 - then set the matching `VITE_..._ENDPOINT` variable in `.env`.
 
 ## Issues noticed while reading the backend

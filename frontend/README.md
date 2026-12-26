@@ -50,6 +50,11 @@ src/
   styles/       theme colours and global CSS
 ```
 
+## Pictures
+
+The page pictures are drawings in `src/components/art/`. To use your own photo instead, create
+`public/images/`, put the file there and name it in `src/constants/photos.js`.
+
 ## Before you publish
 
 - Set `VITE_CONTACT_EMAIL` or `VITE_CONTACT_PHONE`; until then the Contact page says none is published.

@@ -29,6 +29,7 @@ export default function RecommendationsPage() {
     <>
       <PageHeader
         title="Recommendations"
+        art="journey"
         description="Faculties HAGE has suggested from your assessments."
         actions={<Button to="/assessment" variant="secondary" icon="checklist">Go to assessments</Button>}
       />
@@ -38,8 +39,8 @@ export default function RecommendationsPage() {
       ) : listStatus !== 'succeeded' ? (
         <LoadingBlock />
       ) : items.length === 0 ? (
-        <EmptyState icon="spark" title="No recommendations yet" actions={<Button to="/assessment">Go to assessments</Button>}>
-          Complete an assessment, then choose “Get faculty recommendations” on its results.
+        <EmptyState art="journey" title="No recommendations yet" actions={<Button to="/assessment">Go to assessments</Button>}>
+          Complete an assessment to receive faculty recommendations based on your full set of answers.
         </EmptyState>
       ) : (
         <>
@@ -56,13 +57,15 @@ export default function RecommendationsPage() {
                     <StatusBadge status={item.status} />
                   </div>
                   {item.recommendedFaculties.length === 0 ? (
-                    <p className="mt-2 text-sm text-muted">No faculty matched this assessment.</p>
+                    <p className="mt-2 text-sm text-muted">No suitable faculty was found in the active HAGE database.</p>
                   ) : (
                     <ul className="mt-3 space-y-1.5 text-sm">
                       {item.recommendedFaculties.slice(0, 3).map((entry, index) => (
                         <li key={entry.faculty?._id || index} className="flex justify-between gap-3">
                           <span className="min-w-0 truncate">{entry.faculty?.name || 'Faculty no longer available'}</span>
-                          <span className="shrink-0 text-muted">{entry.matchPercentage}% match</span>
+                          {typeof entry.matchPercentage === 'number' && (
+                            <span className="shrink-0 text-muted">{entry.matchPercentage}% match</span>
+                          )}
                         </li>
                       ))}
                     </ul>

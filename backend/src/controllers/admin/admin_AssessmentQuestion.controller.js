@@ -2,6 +2,9 @@ import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
 import mongoose from 'mongoose';
 import { ensureCurrentAssessment } from '../../services/assessment.service.js';
 
+const ALLOWED_CATEGORIES = ['RIASEC', 'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES'];
+const RIASEC_DIMENSIONS = ['REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL'];
+
 const closeAssessmentIfNoActiveQuestions = async (assessment) => {
     const activeQuestionCount = await AssessmentQuestion.countDocuments({
         assessment: assessment._id,
@@ -23,6 +26,7 @@ export const createAssessmentQuestion = async (req, res) => {
             question,
             description,
             category,
+            riasecDimension,
             questionType,
             options,
             isRequired,
@@ -38,18 +42,17 @@ export const createAssessmentQuestion = async (req, res) => {
         }
 
         // VALIDATE CATEGORY
-        const allowedCategories = [
-            'INTEREST',
-            'SKILLS',
-            'ACADEMIC_STRENGTH',
-            'PERSONALITY',
-            'CAREER_PREFERENCE',
-        ];
-
-        if (!allowedCategories.includes(category)) {
+        if (!ALLOWED_CATEGORIES.includes(category)) {
             return res.status(400).json({
                 isSuccess: false,
                 message: 'Invalid assessment question category.',
+            });
+        }
+
+        if (category === 'RIASEC' && !RIASEC_DIMENSIONS.includes(riasecDimension)) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Choose a RIASEC dimension for this question.',
             });
         }
 
@@ -78,6 +81,16 @@ export const createAssessmentQuestion = async (req, res) => {
             });
         }
 
+        if (
+            category === 'RIASEC' &&
+            (questionType === 'TEXT' || !options?.some((option) => Number(option.score) > 0))
+        ) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'RIASEC questions require scored answer options.',
+            });
+        }
+
         const assessment = await ensureCurrentAssessment();
 
         // CREATE QUESTION
@@ -86,6 +99,7 @@ export const createAssessmentQuestion = async (req, res) => {
             question,
             description,
             category,
+            riasecDimension: category === 'RIASEC' ? riasecDimension : null,
             questionType,
             options: questionType === 'TEXT' ? [] : options,
             isRequired,
@@ -251,6 +265,7 @@ export const updateAssessmentQuestion = async (req, res) => {
             question,
             description,
             category,
+            riasecDimension,
             questionType,
             options,
             isRequired,
@@ -280,18 +295,24 @@ export const updateAssessmentQuestion = async (req, res) => {
         }
 
         // VALIDATE CATEGORY
-        const allowedCategories = [
-            'INTEREST',
-            'SKILLS',
-            'ACADEMIC_STRENGTH',
-            'PERSONALITY',
-            'CAREER_PREFERENCE',
-        ];
-
-        if (category && !allowedCategories.includes(category)) {
+        if (category && !ALLOWED_CATEGORIES.includes(category)) {
             return res.status(400).json({
                 isSuccess: false,
                 message: 'Invalid assessment question category.',
+            });
+        }
+
+        const finalCategory = category || assessmentQuestion.category;
+        const finalDimension = category && category !== 'RIASEC'
+            ? null
+            : riasecDimension !== undefined
+                ? riasecDimension
+                : assessmentQuestion.riasecDimension;
+
+        if (finalCategory === 'RIASEC' && !RIASEC_DIMENSIONS.includes(finalDimension)) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Choose a RIASEC dimension for this question.',
             });
         }
 
@@ -313,6 +334,15 @@ export const updateAssessmentQuestion = async (req, res) => {
         const finalOptions = options !== undefined
             ? options
             : assessmentQuestion.options;
+        if (
+            finalCategory === 'RIASEC' &&
+            (finalQuestionType === 'TEXT' || !finalOptions.some((option) => Number(option.score) > 0))
+        ) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'RIASEC questions require scored answer options.',
+            });
+        }
 
         if (
             ['SINGLE_CHOICE', 'MULTIPLE_CHOICE'].includes(finalQuestionType) &&
@@ -327,6 +357,9 @@ export const updateAssessmentQuestion = async (req, res) => {
         if (question !== undefined) assessmentQuestion.question = question;
         if (description !== undefined) assessmentQuestion.description = description;
         if (category !== undefined) assessmentQuestion.category = category;
+        if (category !== undefined || riasecDimension !== undefined) {
+            assessmentQuestion.riasecDimension = finalCategory === 'RIASEC' ? finalDimension : null;
+        }
         if (questionType !== undefined) assessmentQuestion.questionType = questionType;
 
         if (finalQuestionType === 'TEXT') {

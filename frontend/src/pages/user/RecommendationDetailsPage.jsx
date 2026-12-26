@@ -3,7 +3,7 @@ import { useDispatch, useSelector } from 'react-redux'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { FacultyCard } from '../../components/catalog/Cards.jsx'
 import FacultyActions from '../../components/catalog/FacultyActions.jsx'
-import Badge, { StatusBadge } from '../../components/common/Badge.jsx'
+import { StatusBadge } from '../../components/common/Badge.jsx'
 import Button from '../../components/common/Button.jsx'
 import Card, { CardTitle } from '../../components/common/Card.jsx'
 import PageHeader from '../../components/common/PageHeader.jsx'
@@ -17,15 +17,16 @@ import { notify } from '../../redux/shared/notificationSlice.js'
 import {
   deleteRecommendation,
   fetchRecommendation,
+  selectRecommendationUniversity,
   setRecommendationStatus,
 } from '../../redux/user/recommendationSlice.js'
 import { formatDateTime } from '../../utils/format.js'
 
 const BASED_ON = [
   ['interests', 'Interests'],
-  ['skills', 'Skills'],
   ['academicStrengths', 'Study strengths'],
-  ['careerPreferences', 'Career preferences'],
+  ['personalValues', 'Personal values'],
+  ['preferences', 'Learning and working preferences'],
 ]
 
 export default function RecommendationDetailsPage() {
@@ -34,6 +35,7 @@ export default function RecommendationDetailsPage() {
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { current, currentStatus, currentError } = useSelector((state) => state.recommendation)
+  const selectionStatus = useSelector((state) => state.recommendation.selectionStatus)
   const compareCount = useSelector((state) => state.comparison.selected.faculties.length)
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState('')
@@ -61,6 +63,17 @@ export default function RecommendationDetailsPage() {
     setSaving('')
   }
 
+  async function chooseUniversity(facultyId) {
+    setSaving(facultyId)
+    try {
+      await dispatch(selectRecommendationUniversity({ id: recommendationId, facultyId })).unwrap()
+      dispatch(notify('Your university selection has been saved.'))
+    } catch (error) {
+      dispatch(notify(error.message, 'error'))
+    }
+    setSaving('')
+  }
+
   async function remove() {
     try {
       await dispatch(deleteRecommendation(recommendationId)).unwrap()
@@ -78,6 +91,10 @@ export default function RecommendationDetailsPage() {
   if (!ready) return <LoadingBlock />
 
   const faculties = current.recommendedFaculties.filter((entry) => entry.faculty)
+  const primary = faculties[0]
+  const universityOffers = primary?.offeringFaculties?.filter(
+    (faculty) => faculty?.department?.university,
+  ) || []
 
   return (
     <>
@@ -103,8 +120,7 @@ export default function RecommendationDetailsPage() {
           ))}
         </dl>
         <p className="mt-4 text-xs text-muted">
-          AI advice can be wrong. The match figure counts words your answers share with each faculty description; it
-          is not a chance of admission or success.
+          This AI-supported guidance uses all four assessment sections and actual HAGE faculty records. It is not a guaranteed decision; review your options and make the final university choice yourself.
         </p>
       </Card>
 
@@ -117,14 +133,14 @@ export default function RecommendationDetailsPage() {
         )}
       </div>
       {faculties.length === 0 ? (
-        <p className="text-sm text-muted">No faculty matched this assessment.</p>
+        <p className="text-sm text-muted">No suitable faculty is currently available in HAGE’s active Somaliland university records.</p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
           {faculties.map((entry) => (
             <li key={entry.faculty._id} className="flex flex-col gap-2">
-              <div className="flex items-start gap-2">
-                <Badge tone="success">{entry.matchPercentage}% keyword match</Badge>
-              </div>
+              <p className="text-sm font-semibold text-primary">
+                {entry === primary ? 'Best overall faculty recommendation' : 'Other suitable faculty'}
+              </p>
               <div className="grid flex-1">
                 <FacultyCard faculty={entry.faculty}>
                   <FacultyActions facultyId={entry.faculty._id} />
@@ -140,6 +156,57 @@ export default function RecommendationDetailsPage() {
             </li>
           ))}
         </ul>
+      )}
+
+      {primary && (
+        <Card className="mt-6">
+          <CardTitle>Choose a university offering {primary.faculty.name}</CardTitle>
+          <p className="mb-4 text-sm leading-6 text-muted">
+            These Somaliland universities and faculty records come from HAGE. Compare their available details, then make your own final selection.
+          </p>
+          {universityOffers.length === 0 ? (
+            <p className="text-sm text-muted">No active Somaliland university offerings for this faculty are currently available in HAGE.</p>
+          ) : (
+            <ul className="grid gap-3 md:grid-cols-2">
+              {universityOffers.map((offer) => {
+                const university = offer.department.university
+                const chosen = current.selectedFaculty?._id === offer._id
+                return (
+                  <li key={offer._id} className="flex flex-col rounded-2xl border border-line bg-raised p-4">
+                    <h3 className="font-semibold">{university.name}</h3>
+                    <p className="mt-1 text-sm text-muted">
+                      {offer.department.name} · {university.location?.city}, {university.location?.country}
+                    </p>
+                    <p className="mt-3 text-sm leading-6">{offer.description}</p>
+                    {university.description && (
+                      <p className="mt-2 text-sm leading-6 text-muted">{university.description}</p>
+                    )}
+                    {university.website && (
+                      <a
+                        className="mt-3 w-fit text-sm font-semibold text-primary hover:underline"
+                        href={university.website}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        University website
+                      </a>
+                    )}
+                    <Button
+                      className="mt-auto pt-4"
+                      variant={chosen ? 'primary' : 'secondary'}
+                      icon={chosen ? 'check' : undefined}
+                      loading={saving === offer._id && selectionStatus === 'loading'}
+                      aria-pressed={chosen}
+                      onClick={() => chooseUniversity(offer._id)}
+                    >
+                      {chosen ? 'Selected university' : 'Choose this university'}
+                    </Button>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
+        </Card>
       )}
 
       <Card className="mt-6 flex flex-wrap items-center justify-between gap-4">

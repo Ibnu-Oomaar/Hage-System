@@ -45,8 +45,8 @@ export default function StackedBars({ labels, series, caption }) {
                   item.values[index] ? (
                     <span
                       key={item.name}
-                      className={`w-full rounded-md ${FILLS[at]}`}
-                      style={{ height: `${(item.values[index] / max) * 100}%`, minHeight: 6 }}
+                      className={`column-grow w-full rounded-md ${FILLS[at]}`}
+                      style={{ height: `${(item.values[index] / max) * 100}%`, minHeight: 6, animationDelay: `${index * 40}ms` }}
                     />
                   ) : null,
                 )}

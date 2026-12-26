@@ -1,90 +1,208 @@
+  
 import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link } from 'react-router-dom'
+
 import Icon from '../../components/common/Icon.jsx'
 import VerifiedTick from '../../components/common/VerifiedTick.jsx'
 import ActivityChart from '../../components/dashboard/ActivityChart.jsx'
 import ActivityTable from '../../components/dashboard/ActivityTable.jsx'
-import { Greeting, HeroCard, ProgressCard, StatTile, Widget } from '../../components/dashboard/Widgets.jsx'
+
+import {
+  Greeting,
+  HeroCard,
+  ProgressCard,
+  StatTile,
+  Widget,
+} from '../../components/dashboard/Widgets.jsx'
+
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { ErrorState } from '../../components/feedback/States.jsx'
-import { isCatalogEnabled } from '../../constants/catalog.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
+
 import { loadDashboard } from '../../redux/user/userDashboardSlice.js'
 import { selectUserProfile } from '../../redux/user/userSelectors.js'
+
 import { formatDate, plural } from '../../utils/format.js'
 import { nameOf } from '../../utils/person.js'
 import { referenceOf } from '../../utils/reference.js'
 
-/** The single most useful thing to do next, worked out from what exists. */
-function nextStep({ assessments, recommendations, saved }) {
-  const unfinished = assessments.data?.items.find((item) => item.status === 'IN_PROGRESS')
-  const canAssess = isCatalogEnabled('assessmentQuestions')
 
-  if (unfinished && canAssess) {
-    return { text: 'You started an assessment and have not completed it.', to: `/assessment/${unfinished._id}`, action: 'Continue assessment' }
-  }
-  if (!recommendations.data?.items.length) {
-    const completed = assessments.data?.items.find((item) => item.status === 'COMPLETED')
-    if (completed) {
-      return { text: 'Your assessment is complete. Ask HAGE which faculties fit it.', to: `/assessment/${completed._id}`, action: 'Open your results' }
+/* --------------------------------------------------
+   Dashboard data helpers
+-------------------------------------------------- */
+
+const getItems = (section) => section?.data?.items ?? []
+
+const getTotal = (section) =>
+  section?.data?.pagination?.total ?? getItems(section).length
+
+
+/* --------------------------------------------------
+   Determine the student's next step
+-------------------------------------------------- */
+
+function nextStep({
+  assessments,
+  recommendations,
+  saved,
+}) {
+  const assessmentItems = getItems(assessments)
+  const recommendationItems = getItems(recommendations)
+  const savedItems = getItems(saved)
+
+  const unfinished = assessmentItems.find(
+    (item) => item.status === 'IN_PROGRESS'
+  )
+
+  if (unfinished) {
+    return {
+      text: 'You started an assessment and have not completed it.',
+      to: `/assessment/${unfinished._id}`,
+      action: 'Continue assessment',
     }
-    return canAssess
-      ? { text: 'The assessment is the basis for your faculty recommendations.', to: '/assessment', action: 'Start assessment' }
-      : { text: 'List your interests and strengths to get faculty suggestions.', to: '/guidance', action: 'Get suggestions' }
   }
-  if (!saved.data?.items.length) {
-    return { text: 'Save the faculties that interest you, so they are easy to compare.', to: '/recommendations', action: 'See recommendations' }
+
+  if (recommendationItems.length === 0) {
+    const completed = assessmentItems.find(
+      (item) => item.status === 'COMPLETED'
+    )
+
+    if (completed) {
+      return {
+        text: 'Your assessment is complete. Check your analysis and faculty recommendations.',
+        to: `/assessment/${completed._id}`,
+        action: 'Open your results',
+      }
+    }
+
+    return {
+      text: 'Complete your assessment to receive personalized faculty recommendations.',
+      to: '/assessment',
+      action: 'Start assessment',
+    }
   }
-  return { text: 'Look at your saved faculties side by side before you decide.', to: '/compare', action: 'Compare faculties' }
+
+  const unselected = recommendationItems.find(
+    (item) => !item.selectedUniversity
+  )
+
+  if (unselected) {
+    return {
+      text: 'Explore and compare Somaliland universities offering your recommended faculty.',
+      to: `/recommendations/${unselected._id}`,
+      action: 'Choose a university',
+    }
+  }
+
+  if (savedItems.length === 0) {
+    return {
+      text: 'Save the faculties that interest you so you can compare them later.',
+      to: '/recommendations',
+      action: 'See recommendations',
+    }
+  }
+
+  return {
+    text: 'Compare your saved faculties before making your final decision.',
+    to: '/compare',
+    action: 'Compare faculties',
+  }
 }
 
-/** The path from no information to a decision, as far as the records show. */
-function pathSteps({ assessments, recommendations, saved }) {
-  const recommended = recommendations.data?.items ?? []
-  const savedTotal = saved.data?.pagination.total ?? 0
+
+/* --------------------------------------------------
+   Student progress steps
+-------------------------------------------------- */
+
+function pathSteps({
+  assessments,
+  recommendations,
+  saved,
+}) {
+  const assessmentItems = getItems(assessments)
+  const recommendationItems = getItems(recommendations)
+  const savedTotal = getTotal(saved)
+
   return [
-    ['Complete an assessment', assessments.data?.items.some((item) => item.status === 'COMPLETED')],
-    ['Get faculty recommendations', recommended.length > 0],
-    ['Save a faculty', savedTotal >= 1],
-    ['Save a second one to compare', savedTotal >= 2],
-    ['Mark the recommendation that fits', recommended.some((item) => item.status === 'ACCEPTED')],
+    [
+      'Complete an assessment',
+      assessmentItems.some(
+        (item) => item.status === 'COMPLETED'
+      ),
+    ],
+    [
+      'Get faculty recommendations',
+      recommendationItems.length > 0,
+    ],
+    [
+      'Choose a university',
+      recommendationItems.some(
+        (item) => Boolean(item.selectedUniversity)
+      ),
+    ],
+    [
+      'Save a faculty',
+      savedTotal >= 1,
+    ],
+    [
+      'Save a second faculty to compare',
+      savedTotal >= 2,
+    ],
   ]
 }
 
-const matchesOf = (recommendation) =>
-  (recommendation?.recommendedFaculties ?? [])
-    .filter((entry) => entry.faculty && typeof entry.matchPercentage === 'number')
-    .sort((a, b) => b.matchPercentage - a.matchPercentage)
 
-function activityRows({ assessments, recommendations, saved, conversations }) {
+/* --------------------------------------------------
+   Faculty recommendation helper
+-------------------------------------------------- */
+
+const matchesOf = (recommendation) =>
+  (recommendation?.recommendedFaculties ?? []).filter(
+    (entry) => entry?.faculty
+  )
+
+
+/* --------------------------------------------------
+   Recent activity data
+-------------------------------------------------- */
+
+function activityRows({
+  assessments,
+  recommendations,
+  saved,
+  conversations,
+}) {
   return [
-    ...(assessments.data?.items ?? []).map((item) => ({
+    ...getItems(assessments).map((item) => ({
       key: item._id,
       reference: referenceOf('ASM', item._id),
       icon: 'checklist',
       name: 'Assessment',
       type: 'Assessments',
-      detail: plural(item.answers?.length || 0, 'answer'),
+      detail: plural(item.answers?.length ?? 0, 'answer'),
       status: item.status,
       date: item.createdAt,
       to: `/assessment/${item._id}`,
     })),
-    ...(recommendations.data?.items ?? []).map((item) => {
+
+    ...getItems(recommendations).map((item) => {
       const top = matchesOf(item)[0]
+
       return {
         key: item._id,
         reference: referenceOf('REC', item._id),
         icon: 'spark',
-        name: top?.faculty.name || 'Faculty recommendations',
+        name: top?.faculty?.name ?? 'Faculty recommendations',
         type: 'Recommendations',
-        detail: top ? `${top.matchPercentage}% match` : '',
+        detail: item.selectedUniversity?.name ?? '',
         status: item.status,
         date: item.createdAt,
         to: `/recommendations/${item._id}`,
       }
     }),
-    ...(saved.data?.items ?? [])
+
+    ...getItems(saved)
       .filter((item) => item.faculty)
       .map((item) => ({
         key: item._id,
@@ -92,12 +210,14 @@ function activityRows({ assessments, recommendations, saved, conversations }) {
         icon: 'bookmark',
         name: item.faculty.name,
         type: 'Saved faculties',
-        detail: item.faculty.department?.university?.name,
+        detail:
+          item.faculty.department?.university?.name ?? '',
         status: 'SAVED',
         date: item.createdAt,
         to: `/faculties/${item.faculty._id}`,
       })),
-    ...(conversations.data ?? []).map((item) => ({
+
+    ...(conversations?.data ?? []).map((item) => ({
       key: item._id,
       reference: referenceOf('CHT', item._id),
       icon: 'chat',
@@ -111,139 +231,283 @@ function activityRows({ assessments, recommendations, saved, conversations }) {
   ]
 }
 
-/* The student's own details, and the way to a human advisor. */
-function AccountCard({ profile }) {
-  const advisorsOpen = isCatalogEnabled('careerAdvisors')
 
+/* --------------------------------------------------
+   Account card
+-------------------------------------------------- */
+
+function AccountCard({ profile }) {
   return (
     <Widget
       title="My account"
       action={
-        <Link to="/profile" className="rounded-full bg-shell px-4 py-2 text-xs font-medium hover:text-primary">
+        <Link
+          to="/profile"
+          className="rounded-full bg-shell px-4 py-2 text-xs font-medium hover:text-primary"
+        >
           View profile
         </Link>
       }
     >
       <div className="grid grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] gap-2">
+
+        {/* Student account information */}
+
         <div className="ink-card min-w-0 rounded-2xl p-4">
           <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-medium text-[#10182f]">
             {profile?.status === 'ACTIVE' ? 'Active' : 'Account'}
           </span>
+
           <p className="mt-6 flex items-center gap-1.5 font-semibold">
-            <span className="truncate">{nameOf(profile)}</span>
+            <span className="truncate">
+              {nameOf(profile)}
+            </span>
+
             <VerifiedTick show={profile?.isEmailVerified} />
           </p>
-          <p className="truncate text-xs text-white/70">{profile?.email}</p>
+
+          <p className="truncate text-xs text-white/70">
+            {profile?.email}
+          </p>
+
           <dl className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs">
+
             <div>
-              <dt className="text-white/60">Member since</dt>
-              <dd>{formatDate(profile?.createdAt)}</dd>
+              <dt className="text-white/60">
+                Member since
+              </dt>
+
+              <dd>
+                {formatDate(profile?.createdAt)}
+              </dd>
             </div>
+
             <div>
-              <dt className="text-white/60">Signs in with</dt>
-              <dd>{profile?.authProvider === 'GOOGLE' ? 'Google' : 'Email'}</dd>
+              <dt className="text-white/60">
+                Signs in with
+              </dt>
+
+              <dd>
+                {profile?.authProvider === 'GOOGLE'
+                  ? 'Google'
+                  : 'Email'}
+              </dd>
             </div>
+
           </dl>
         </div>
-        <Link to="/career-advisors" className="accent-card flex min-w-0 flex-col justify-between gap-6 rounded-2xl p-4">
+
+        {/* Career advisor navigation */}
+
+        <Link
+          to="/career-advisors"
+          className="accent-card flex min-w-0 flex-col justify-between gap-6 rounded-2xl p-4"
+        >
           <Icon name="users" />
+
           <span>
-            <span className="block text-sm font-semibold">Career advisors</span>
-            <span className="block text-xs text-white/85">{advisorsOpen ? 'Talk to a person' : 'Not open yet'}</span>
+            <span className="block text-sm font-semibold">
+              Career advisors
+            </span>
+
+            <span className="block text-xs text-white/85">
+              Explore career advisors
+            </span>
           </span>
         </Link>
+
       </div>
     </Widget>
   )
 }
 
+
+/* --------------------------------------------------
+   Student dashboard page
+-------------------------------------------------- */
+
 export default function DashboardPage() {
   useDocumentTitle('Dashboard')
-  const dispatch = useDispatch()
-  const profile = useSelector(selectUserProfile)
-  const { status, sections } = useSelector((state) => state.userDashboard)
 
-  const load = useCallback(() => dispatch(loadDashboard()), [dispatch])
+  const dispatch = useDispatch()
+
+  const profile = useSelector(selectUserProfile)
+
+  const { status, sections } = useSelector(
+    (state) => state.userDashboard
+  )
+
+  /* Load dashboard data */
+
+  const load = useCallback(
+    () => dispatch(loadDashboard()),
+    [dispatch]
+  )
+
   useEffect(() => {
     load()
   }, [load])
 
-  if (status === 'failed') return <ErrorState onRetry={load} />
-  if (!sections) return <LoadingBlock label="Loading your dashboard…" />
 
-  const { assessments, recommendations, saved, conversations } = sections
+  /* Loading and error states */
+
+  if (status === 'failed') {
+    return <ErrorState onRetry={load} />
+  }
+
+  if (!sections) {
+    return (
+      <LoadingBlock label="Loading your dashboard…" />
+    )
+  }
+
+
+  /* Dashboard sections */
+
+  const {
+    assessments,
+    recommendations,
+    saved,
+    conversations,
+  } = sections
+
+
+  /* Calculate dashboard progress */
+
   const next = nextStep(sections)
+
   const steps = pathSteps(sections)
-  const done = steps.filter(([, complete]) => complete).length
-  const remaining = steps.find(([, complete]) => !complete)
-  // Scores and recommendations come from the assessment, which the server may not offer yet.
-  const canAssess = isCatalogEnabled('assessmentQuestions')
-  const blocked = !canAssess && !steps[0][1]
-  let ahead = 'All done'
-  if (blocked) ahead = 'Assessment not open yet'
-  else if (remaining) ahead = `Next: ${remaining[0].toLowerCase()}`
-  const matches = matchesOf(recommendations.data?.items[0])
+
+  const done = steps.filter(
+    ([, complete]) => complete
+  ).length
+
+  const remaining = steps.find(
+    ([, complete]) => !complete
+  )
+
+  const ahead = remaining
+    ? `Next: ${remaining[0].toLowerCase()}`
+    : 'All done'
+
+
+  /* Recommended faculties */
+
+  const matches = matchesOf(
+    getItems(recommendations)[0]
+  )
+
   const best = matches[0]
-  const savedList = (saved.data?.items ?? []).filter((item) => item.faculty)
-  const savedTotal = saved.data?.pagination.total
+
+  /* Saved faculties */
+
+  const savedList = getItems(saved).filter(
+    (item) => item.faculty
+  )
+
+  const savedTotal = getTotal(saved)
+
+
+  /* Activity records */
+
+  const rows = activityRows(sections)
+
+
+  /* Dashboard UI */
 
   return (
     <>
-      <Greeting name={profile?.firstName}>{next.text}</Greeting>
+      <Greeting name={profile?.firstName}>
+        {next.text}
+      </Greeting>
 
-      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
+      <div className="stagger grid gap-4 lg:grid-cols-2 xl:grid-cols-12">
+
+        {/* Recommended faculty and saved faculties */}
+
         <HeroCard
           className="xl:col-span-4"
-          label="Best match score"
-          value={best ? `${best.matchPercentage}%` : 'No match yet'}
-          note={best ? best.faculty.name : blocked ? 'Scores need the assessment, which is not open yet.' : 'Your scores appear after an assessment.'}
-          primary={{ to: next.to, label: next.action }}
-          secondary={{ to: '/guidance', label: 'AI guidance' }}
+          label="Recommended faculty"
+          value={
+            best?.faculty?.name ??
+            'Not yet recommended'
+          }
+          note={
+            best
+              ? 'Based on your assessment results'
+              : 'Your recommendation follows assessment completion.'
+          }
+          primary={{
+            to: next.to,
+            label: next.action,
+          }}
+          secondary={{
+            to: '/guidance',
+            label: 'AI guidance',
+          }}
           tilesTitle="Saved faculties"
-          tilesNote={savedTotal ? `${savedTotal} in total` : ''}
+          tilesNote={
+            savedTotal ? `${savedTotal} in total` : ''
+          }
           emptyTiles="Faculties you save appear here."
-          tiles={savedList.slice(0, 3).map((item) => {
-            const score = matches.find((entry) => entry.faculty._id === item.faculty._id)?.matchPercentage
-            return {
-              key: item._id,
-              title: item.faculty.name,
-              value: score === undefined ? 'Saved' : `${score}%`,
-              caption: item.faculty.department?.university?.name || '',
-              to: `/faculties/${item.faculty._id}`,
-            }
-          })}
+          tiles={savedList.slice(0, 3).map((item) => ({
+            key: item._id,
+            title: item.faculty.name,
+            value: 'Saved',
+            caption:
+              item.faculty.department?.university?.name ?? '',
+            to: `/faculties/${item.faculty._id}`,
+          }))}
         />
+
+
+        {/* Dashboard statistics */}
 
         <Widget className="xl:col-span-4">
           <div className="grid flex-1 grid-cols-2 gap-3">
+
             <StatTile
               accent
               label="Assessments"
               icon="checklist"
               to="/assessment"
-              value={assessments.data?.pagination.total}
-              records={assessments.data?.items}
+              value={getTotal(assessments)}
+              records={getItems(assessments)}
               note="Could not be loaded"
             />
+
             <StatTile
               label="Recommendations"
               icon="spark"
               to="/recommendations"
-              value={recommendations.data?.pagination.total}
-              records={recommendations.data?.items}
+              value={getTotal(recommendations)}
+              records={getItems(recommendations)}
               note="Could not be loaded"
             />
-            <StatTile label="Saved faculties" icon="bookmark" to="/saved-faculties" value={savedTotal} records={saved.data?.items} note="Could not be loaded" />
+
+            <StatTile
+              label="Saved faculties"
+              icon="bookmark"
+              to="/saved-faculties"
+              value={savedTotal}
+              records={getItems(saved)}
+              note="Could not be loaded"
+            />
+
             <StatTile
               label="AI chats"
               icon="chat"
               to="/chat"
-              value={conversations.data?.length}
-              records={conversations.data}
+              value={conversations?.data?.length ?? 0}
+              records={conversations?.data ?? []}
               note="Could not be loaded"
             />
+
           </div>
         </Widget>
+
+
+        {/* Student activity chart */}
 
         <ActivityChart
           className="lg:col-span-2 xl:col-span-4"
@@ -251,12 +515,22 @@ export default function DashboardPage() {
           hint="Assessments and recommendations over time"
           heading="Your assessments and recommendations over time"
           series={[
-            { name: 'Assessments', records: assessments.data?.items },
-            { name: 'Recommendations', records: recommendations.data?.items },
+            {
+              name: 'Assessments',
+              records: getItems(assessments),
+            },
+            {
+              name: 'Recommendations',
+              records: getItems(recommendations),
+            },
           ]}
         />
 
+
+        {/* Progress and account */}
+
         <div className="grid content-start gap-4 lg:col-span-2 lg:grid-cols-2 xl:col-span-4 xl:grid-cols-1">
+
           <ProgressCard
             title="Your path"
             done={done}
@@ -264,16 +538,27 @@ export default function DashboardPage() {
             leftText={`${done} of ${steps.length} steps done`}
             rightText={ahead}
           />
+
           <AccountCard profile={profile} />
+
         </div>
+
+
+        {/* Recent activities */}
 
         <ActivityTable
           className="lg:col-span-2 xl:col-span-8"
           title="Recent activities"
-          rows={activityRows(sections)}
-          types={['Assessments', 'Recommendations', 'Saved faculties', 'AI chats']}
+          rows={rows}
+          types={[
+            'Assessments',
+            'Recommendations',
+            'Saved faculties',
+            'AI chats',
+          ]}
           emptyText="What you do in HAGE is listed here."
         />
+
       </div>
     </>
   )

@@ -1,27 +1,37 @@
 import { useEffect, useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import ResourceManager from '../../components/admin/ResourceManager.jsx'
+import { FacultyPreview } from '../../components/admin/previews.jsx'
 import { parentOptions, statusActions } from '../../components/admin/statusActions.js'
 import { StatusBadge } from '../../components/common/Badge.jsx'
+import RemoteImage from '../../components/common/RemoteImage.jsx'
 import { RECORD_STATUSES } from '../../constants/options.js'
 import { adminDepartments } from '../../redux/admin/departmentSlice.js'
 import { adminFaculties } from '../../redux/admin/facultySlice.js'
 import { formatDateTime } from '../../utils/format.js'
 
 const details = (item) => [
+  ['Picture', item.image && <RemoteImage key="picture" src={item.image} fit="cover" icon="image" className="h-32 w-full max-w-xs rounded-xl border border-line" />],
   ['Name', item.name],
   ['Slug', item.slug],
   ['Status', <StatusBadge key="status" status={item.status} />],
   ['Department', item.department?.name],
   ['University', item.department?.university?.name],
   ['Description', item.description],
-  ['Image', item.image],
   ['Added', formatDateTime(item.createdAt)],
   ['Last changed', formatDateTime(item.updatedAt)],
 ]
 
 const COLUMNS = [
-  { header: 'Faculty', cell: (item) => <span className="font-medium">{item.name}</span> },
+  {
+    header: 'Faculty',
+    cell: (item) => (
+      <span className="flex items-center gap-3 font-medium">
+        <RemoteImage src={item.image} icon="book" fit="cover" className="size-10 shrink-0 rounded-xl border border-line" />
+        {item.name}
+      </span>
+    ),
+  },
   { header: 'Department', cell: (item) => item.department?.name || 'Missing' },
   { header: 'University', cell: (item) => item.department?.university?.name || '' },
   { header: 'Status', cell: (item) => <StatusBadge status={item.status} /> },
@@ -39,14 +49,16 @@ export default function FacultiesPage() {
 
   const fields = useMemo(
     () => [
-      { name: 'name', label: 'Name', required: true },
-      { name: 'slug', label: 'Slug', required: true, slugFrom: 'name', hint: 'Used in web addresses.' },
+      { name: 'name', label: 'Name', required: true, maxLength: 150, icon: 'book', section: 'About the faculty' },
+      { name: 'slug', label: 'Slug', required: true, slugFrom: 'name', maxLength: 150, icon: 'link', section: 'About the faculty', hint: 'The short name used in web addresses. It is filled in from the name.' },
       {
         name: 'department',
         label: 'Department',
         type: 'select',
         required: true,
         parent: true,
+        section: 'About the faculty',
+        icon: 'layers',
         placeholder: 'Choose a department',
         options: (record) =>
           parentOptions(departments, record?.department).map((option) => {
@@ -61,11 +73,17 @@ export default function FacultiesPage() {
         type: 'textarea',
         required: true,
         maxLength: 2000,
+        rows: 6,
+        section: 'About the faculty',
         hint: 'Say what students study and the skills they build. Recommendations match on this text.',
       },
-      { name: 'image', label: 'Image address', type: 'url', placeholder: 'https://' },
+      { name: 'image', label: 'Image address', type: 'image', section: 'Picture', maxLength: 2000 },
     ],
     [departments],
+  )
+
+  const preview = (values) => (
+    <FacultyPreview values={values} department={departments.find((item) => item._id === values.department)} />
   )
 
   const filters = [
@@ -80,6 +98,7 @@ export default function FacultiesPage() {
 
   return (
     <ResourceManager
+      art="library"
       resource={adminFaculties}
       title="Faculties"
       description="What students can study. Each faculty belongs to one department."
@@ -90,6 +109,7 @@ export default function FacultiesPage() {
       columns={COLUMNS}
       actions={actions}
       fields={fields}
+      preview={preview}
       details={details}
     />
   )

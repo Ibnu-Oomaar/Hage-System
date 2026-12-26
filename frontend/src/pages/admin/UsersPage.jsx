@@ -9,12 +9,12 @@ const fullName = (item) => [item.firstName, item.lastName].filter(Boolean).join(
 
 // The backend rejects null here: text is cleared with "", and a phone cannot be cleared.
 const FIELDS = [
-  { name: 'firstName', label: 'First name', required: true, half: true, minLength: 2, maxLength: 50 },
-  { name: 'lastName', label: 'Last name', required: true, half: true, minLength: 2, maxLength: 50 },
-  { name: 'phone', label: 'Phone', half: true, minLength: 7, maxLength: 20, cannotClear: true },
-  { name: 'city', label: 'City', half: true, clearWith: '', from: (record) => record.profile?.city },
-  { name: 'country', label: 'Country', half: true, clearWith: '', from: (record) => record.profile?.country },
-  { name: 'bio', label: 'About', type: 'textarea', maxLength: 300, clearWith: '', from: (record) => record.profile?.bio },
+  { name: 'firstName', label: 'First name', required: true, half: true, minLength: 2, maxLength: 50, icon: 'user', section: 'Name' },
+  { name: 'lastName', label: 'Last name', required: true, half: true, minLength: 2, maxLength: 50, section: 'Name' },
+  { name: 'phone', label: 'Phone', half: true, minLength: 7, maxLength: 20, cannotClear: true, icon: 'phone', section: 'Contact and place' },
+  { name: 'city', label: 'City', half: true, maxLength: 100, clearWith: '', icon: 'pin', section: 'Contact and place', from: (record) => record.profile?.city },
+  { name: 'country', label: 'Country', half: true, maxLength: 100, clearWith: '', icon: 'globe', section: 'Contact and place', from: (record) => record.profile?.country },
+  { name: 'bio', label: 'About', type: 'textarea', maxLength: 300, clearWith: '', section: 'About', from: (record) => record.profile?.bio },
 ]
 
 const details = (item) => [
@@ -75,6 +75,7 @@ function actions(item) {
 export default function UsersPage() {
   return (
     <ResourceManager
+      art="assessment"
       resource={adminUsers}
       title="Students"
       description="Accounts created by students."

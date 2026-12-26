@@ -14,7 +14,7 @@ export default function UniversitiesPage() {
         noun="universities"
         intro={
           <div className="mb-10">
-            <PageIntro label="Universities" title="Universities in Somaliland">
+            <PageIntro label="Universities" title="Universities in Somaliland" art="campus">
               Each university on HAGE is listed with where it is, how to reach it and the departments and faculties it
               offers.
             </PageIntro>

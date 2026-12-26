@@ -26,18 +26,35 @@ const assessmentQuestionSchema = new mongoose.Schema(
             type: String,
             required: [true, 'Question category is required.'],
             enum: [
-                'INTEREST',
-                'SKILLS',
+                'RIASEC',
                 'ACADEMIC_STRENGTH',
-                'PERSONALITY',
-                'CAREER_PREFERENCE',
+                'PERSONAL_VALUES',
+                'PREFERENCES',
             ],
+        },
+
+        riasecDimension: {
+            type: String,
+            enum: ['REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL', null],
+            default: null,
+            validate: {
+                validator(value) {
+                    return this.category === 'RIASEC' ? Boolean(value) : value == null;
+                },
+                message: 'A RIASEC question must have exactly one RIASEC dimension.',
+            },
         },
 
         questionType: {
             type: String,
             enum: ['SINGLE_CHOICE', 'MULTIPLE_CHOICE', 'TEXT'],
             default: 'SINGLE_CHOICE',
+            validate: {
+                validator(value) {
+                    return this.category !== 'RIASEC' || value !== 'TEXT';
+                },
+                message: 'RIASEC questions must use scored answer options.',
+            },
         },
 
         options: [
@@ -55,6 +72,7 @@ const assessmentQuestionSchema = new mongoose.Schema(
                 score: {
                     type: Number,
                     default: 0,
+                    min: 0,
                 },
             },
         ],

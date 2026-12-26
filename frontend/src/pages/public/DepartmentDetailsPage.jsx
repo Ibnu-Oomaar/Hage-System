@@ -1,14 +1,13 @@
 import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
+import Cover from '../../components/art/Cover.jsx'
 import { FacultyCard } from '../../components/catalog/Cards.jsx'
 import DetailFrame from '../../components/catalog/DetailFrame.jsx'
-import RemoteImage from '../../components/common/RemoteImage.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { isCatalogEnabled } from '../../constants/catalog.js'
 import { departmentCatalog } from '../../redux/user/departmentSlice.js'
 import { facultyCatalog } from '../../redux/user/facultySlice.js'
-import { safeUrl } from '../../utils/format.js'
 
 export default function DepartmentDetailsPage() {
   const { departmentId } = useParams()
@@ -39,9 +38,7 @@ export default function DepartmentDetailsPage() {
     >
       {department && (
         <article>
-          {safeUrl(department.image) && (
-            <RemoteImage src={department.image} className="mb-6 h-48 w-full rounded-2xl sm:h-64" />
-          )}
+          <Cover src={department.image} seed={department._id} className="rise mb-6 h-52 w-full rounded-3xl sm:h-72" />
           <h1 className="text-3xl font-semibold sm:text-4xl">{department.name}</h1>
           {department.university?.name && (
             <p className="mt-2 text-accent-ink">

@@ -7,6 +7,7 @@ import { nameOf } from '../../utils/person.js'
 import ProfileMenu, { Avatar } from './ProfileMenu.jsx'
 import QuickSearch from './QuickSearch.jsx'
 import ThemeSelector from './ThemeSelector.jsx'
+import { usePageEnter } from '../../hooks/usePageEnter.js'
 
 const roundButton = 'flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-shell hover:text-ink'
 
@@ -169,6 +170,7 @@ function Search({ pages, scopes }) {
  */
 export default function AppShell({ children, user, role, accountTo, homeTo, helpTo, tabs, rail, groups, searchScopes, onSignOut, signingOut }) {
   const { pathname } = useLocation()
+  const page = usePageEnter(pathname)
   const [openedAt, setOpenedAt] = useState(null)
   const menuOpen = openedAt === pathname
   const pages = groups.flatMap((group) => group.items)
@@ -232,7 +234,7 @@ export default function AppShell({ children, user, role, accountTo, homeTo, help
 
         <div className="mt-5 flex gap-5">
           <Rail items={rail} helpTo={helpTo} onSignOut={onSignOut} signingOut={signingOut} />
-          <main id="main" className="min-w-0 flex-1">
+          <main id="main" ref={page} className="min-w-0 flex-1">
             {children}
           </main>
         </div>

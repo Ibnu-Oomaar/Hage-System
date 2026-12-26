@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { addedThisMonth } from '../../utils/series.js'
+import Artwork from '../art/Artwork.jsx'
 import Icon from '../common/Icon.jsx'
 
 /* The building blocks of the two dashboards. */
@@ -10,13 +11,18 @@ function partOfDay(date = new Date()) {
   return hour < 17 ? 'Good afternoon' : 'Good evening'
 }
 
-export function Greeting({ name, children }) {
+export function Greeting({ name, children, art = 'campus' }) {
   return (
-    <header className="mb-5">
-      <h1 className="text-3xl font-medium sm:text-4xl">
-        {partOfDay()}, {name || 'there'}
-      </h1>
-      <p className="mt-1 text-sm text-muted sm:text-base">{children}</p>
+    <header className="banner rise mb-5 flex items-center overflow-hidden rounded-3xl">
+      <div className="min-w-0 flex-1 px-5 py-6 sm:px-7">
+        <h1 className="text-3xl font-medium sm:text-4xl">
+          {partOfDay()}, {name || 'there'}
+        </h1>
+        <p className="mt-1.5 text-sm text-muted sm:text-base">{children}</p>
+      </div>
+      <div className="hidden w-56 shrink-0 pr-4 md:block" aria-hidden="true">
+        <Artwork name={art} className="my-1" />
+      </div>
     </header>
   )
 }
@@ -130,7 +136,7 @@ export function ProgressCard({ title, done, total, leftText, rightText, children
         aria-valuenow={done}
         className="hatch h-3 overflow-hidden rounded-full"
       >
-        <div className="h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
+        <div className="bar-grow h-full rounded-full bg-primary" style={{ width: `${share}%` }} />
       </div>
       <p className="mt-2 flex items-center justify-between gap-3 text-xs text-muted">
         <span>{leftText}</span>

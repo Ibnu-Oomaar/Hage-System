@@ -1,39 +1,9 @@
 import { useState } from 'react'
+import Icon from '../common/Icon.jsx'
 
-export function MailIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="3.5" y="5" width="17" height="14" rx="3" />
-      <path d="m5 7 7 5.5L19 7" />
-    </svg>
-  )
-}
-
-export function UserIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="8" r="3.5" />
-      <path d="M5 20c.5-3.3 2.8-5 7-5s6.5 1.7 7 5" />
-    </svg>
-  )
-}
-
-export function LockIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <rect x="4" y="10" width="16" height="11" rx="2.5" />
-      <path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3" />
-    </svg>
-  )
-}
-
-export function ArrowIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M4.5 12h14m-6-6 6 6-6 6" />
-    </svg>
-  )
-}
+export const MailIcon = () => <Icon name="mail" size={17} />
+export const UserIcon = () => <Icon name="user" size={17} />
+export const LockIcon = () => <Icon name="lock" size={17} />
 
 export function Field({
   id,
@@ -42,6 +12,7 @@ export function Field({
   type = 'text',
   autoComplete,
   inputMode,
+  minLength,
   maxLength,
   value,
   onChange,
@@ -50,11 +21,12 @@ export function Field({
   autoFocus = false,
 }) {
   return (
-    <label className="field" htmlFor={id}>
-      <span className="field-label">{label}</span>
+    <div className="field">
+      <label className="field-label" htmlFor={id}>{label}</label>
       <span className="input-wrap">
         {icon && <span className="input-icon">{icon}</span>}
         <input
+          className={`field-control${icon ? ' !pl-11' : ''}`}
           id={id}
           name={id}
           type={type}
@@ -62,24 +34,26 @@ export function Field({
           onChange={onChange}
           autoComplete={autoComplete}
           inputMode={inputMode}
+          minLength={minLength}
           maxLength={maxLength}
           placeholder={placeholder || label}
           required={required}
           autoFocus={autoFocus}
         />
       </span>
-    </label>
+    </div>
   )
 }
 
 export function PasswordField({ id, label, value, onChange, autoComplete = 'current-password' }) {
   const [visible, setVisible] = useState(false)
   return (
-    <label className="field" htmlFor={id}>
-      <span className="field-label">{label}</span>
+    <div className="field">
+      <label className="field-label" htmlFor={id}>{label}</label>
       <span className="input-wrap">
         <span className="input-icon"><LockIcon /></span>
         <input
+          className="field-control !pl-11 !pr-12"
           id={id}
           name={id}
           type={visible ? 'text' : 'password'}
@@ -96,20 +70,35 @@ export function PasswordField({ id, label, value, onChange, autoComplete = 'curr
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
         >
-          {visible ? (
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8" />
-              <path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.2 0 8.7 4.5 9.5 6-.4.8-1.6 2.3-3.4 3.6M6.2 6.3C4.3 7.5 3 9.3 2.5 11c.8 1.5 4.3 6 9.5 6 1 0 1.9-.2 2.7-.5" />
-            </svg>
-          ) : (
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" />
-              <circle cx="12" cy="12" r="2.5" />
-            </svg>
-          )}
+          <Icon name={visible ? 'eyeOff' : 'eye'} size={17} />
         </button>
       </span>
-    </label>
+    </div>
+  )
+}
+
+/** What a new password still needs, ticking off as it is typed. */
+export function PasswordChecks({ password, confirm, current }) {
+  const checks = [
+    ['At least 8 characters', password.length >= 8],
+    // Only the change-password form knows the old one.
+    ...(current === undefined
+      ? []
+      : [['Different from your current password', password.length > 0 && password !== current]]),
+    ['Both passwords match', password.length > 0 && password === confirm],
+  ]
+  return (
+    <ul className="password-checks">
+      {checks.map(([text, met]) => (
+        <li key={text} className={met ? 'met' : undefined}>
+          <span aria-hidden="true">
+            <Icon name="check" size={12} />
+          </span>
+          {text}
+          <span className="sr-only">{met ? ' (done)' : ' (not yet)'}</span>
+        </li>
+      ))}
+    </ul>
   )
 }
 
@@ -132,7 +121,7 @@ export function SubmitButton({ children, loading = false, disabled = false, clas
   return (
     <button className={`submit-button ${className}`} type="submit" disabled={loading || disabled}>
       <span>{loading ? 'Please wait…' : children}</span>
-      {loading ? <span className="button-spinner" aria-hidden="true" /> : <ArrowIcon />}
+      {loading ? <span className="button-spinner" aria-hidden="true" /> : <Icon name="arrow" />}
     </button>
   )
 }

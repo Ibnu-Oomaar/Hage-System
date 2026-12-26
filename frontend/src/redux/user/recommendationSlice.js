@@ -4,10 +4,9 @@ import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 
 export const fetchRecommendations = createApiThunk('recommendation/list', (params) => recommendationApi.list(params))
 export const fetchRecommendation = createApiThunk('recommendation/get', (id) => recommendationApi.get(id))
-export const generateRecommendation = createApiThunk(
-  'recommendation/generate',
-  (assessmentResultId) => recommendationApi.generate(assessmentResultId),
-  { condition: (_, { getState }) => getState().recommendation.generateStatus !== 'loading' },
+export const selectRecommendationUniversity = createApiThunk(
+  'recommendation/selectUniversity',
+  ({ id, facultyId }) => recommendationApi.selectUniversity(id, facultyId),
 )
 export const setRecommendationStatus = createApiThunk('recommendation/status', ({ id, status }) =>
   recommendationApi.setStatus(id, status),
@@ -22,7 +21,7 @@ const initialState = {
   current: null,
   currentStatus: 'idle',
   currentError: null,
-  generateStatus: 'idle',
+  selectionStatus: 'idle',
 }
 
 const recommendationSlice = createSlice({
@@ -57,14 +56,17 @@ const recommendationSlice = createSlice({
         state.currentStatus = 'failed'
         state.currentError = action.payload
       })
-      .addCase(generateRecommendation.pending, (state) => {
-        state.generateStatus = 'loading'
+      .addCase(selectRecommendationUniversity.pending, (state) => {
+        state.selectionStatus = 'loading'
       })
-      .addCase(generateRecommendation.fulfilled, (state) => {
-        state.generateStatus = 'idle'
+      .addCase(selectRecommendationUniversity.fulfilled, (state, action) => {
+        state.selectionStatus = 'succeeded'
+        if (state.current?._id === action.payload._id) state.current = action.payload
+        const item = state.items.find((entry) => entry._id === action.payload._id)
+        if (item) Object.assign(item, action.payload)
       })
-      .addCase(generateRecommendation.rejected, (state) => {
-        state.generateStatus = 'idle'
+      .addCase(selectRecommendationUniversity.rejected, (state) => {
+        state.selectionStatus = 'failed'
       })
       // The status response is not populated, so only the status is copied over.
       .addCase(setRecommendationStatus.fulfilled, (state, action) => {

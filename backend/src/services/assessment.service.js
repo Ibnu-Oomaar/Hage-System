@@ -3,6 +3,8 @@ import AssessmentQuestion from '../schema/assessmentQuestion.schema.js';
 import AssessmentResult from '../schema/assessmentResult.schema.js';
 
 const CURRENT_ASSESSMENT_KEY = 'student-assessment';
+const REQUIRED_SECTIONS = ['RIASEC', 'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES'];
+const RIASEC_DIMENSIONS = ['REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL'];
 
 export async function ensureCurrentAssessment() {
     let assessment = await Assessment.findOne({ key: CURRENT_ASSESSMENT_KEY });
@@ -36,17 +38,36 @@ export async function ensureCurrentAssessment() {
 
 export async function getCurrentAssessmentAccess() {
     const assessment = await ensureCurrentAssessment();
-    const activeQuestionCount = await AssessmentQuestion.countDocuments({
+    const activeQuestions = await AssessmentQuestion.find({
         assessment: assessment._id,
         status: 'ACTIVE',
-    });
+        category: { $in: REQUIRED_SECTIONS },
+    }).select('category riasecDimension questionType options.score');
+
+    const configuredSections = new Set(activeQuestions.map((question) => question.category));
+    const configuredDimensions = new Set(
+        activeQuestions
+            .filter((question) =>
+                question.category === 'RIASEC' &&
+                question.questionType !== 'TEXT' &&
+                question.options.some((option) => option.score > 0)
+            )
+            .map((question) => question.riasecDimension)
+    );
+    const missingSections = REQUIRED_SECTIONS.filter((section) => !configuredSections.has(section));
+    const missingDimensions = RIASEC_DIMENSIONS.filter((dimension) => !configuredDimensions.has(dimension));
+    const isConfigured = missingSections.length === 0 && missingDimensions.length === 0;
+    const activeQuestionCount = activeQuestions.length;
 
     return {
         assessment,
         activeQuestionCount,
+        isConfigured,
+        missingSections,
+        missingDimensions,
         isAvailable:
             assessment.publicationStatus === 'PUBLISHED' &&
             assessment.accessStatus === 'OPEN' &&
-            activeQuestionCount > 0,
+            isConfigured,
     };
 }

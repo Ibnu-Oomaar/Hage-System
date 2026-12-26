@@ -1,6 +1,5 @@
 /*
- * Read-only catalog requests. Every endpoint here is opt-in (see
- * constants/catalog.js) because the backend does not provide them yet.
+ * Read-only catalog requests for optional student-facing catalog routes.
  */
 import { CATALOG_ENDPOINTS } from '../../../constants/catalog.js'
 import { send } from '../axiosInstance.js'
@@ -80,8 +79,7 @@ export async function fetchCareerPaths(facultyId) {
 
 export async function fetchAssessmentQuestions() {
   const body = await send({
-    url: endpoint('assessmentQuestions'),
-    params: { status: 'ACTIVE', limit: 100 },
+    url: '/api/user/assessment-results/questions',
   })
   return body.data.assessmentQuestions
 }

@@ -36,8 +36,27 @@ const aiRecommendationSchema = new mongoose.Schema(
                     required: true,
                     maxlength: 2000,
                 },
+
+                offeringFaculties: [
+                    {
+                        type: mongoose.Schema.Types.ObjectId,
+                        ref: 'Faculty',
+                    },
+                ],
             },
         ],
+
+        selectedFaculty: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'Faculty',
+            default: null,
+        },
+
+        selectedUniversity: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: 'University',
+            default: null,
+        },
 
         aiExplanation: {
             type: String,
@@ -65,6 +84,25 @@ const aiRecommendationSchema = new mongoose.Schema(
             careerPreferences: {
                 type: [String],
                 default: [],
+            },
+
+            personalValues: {
+                type: [String],
+                default: [],
+            },
+
+            preferences: {
+                type: [String],
+                default: [],
+            },
+
+            riasecScores: {
+                REALISTIC: { type: Number, default: 0 },
+                INVESTIGATIVE: { type: Number, default: 0 },
+                ARTISTIC: { type: Number, default: 0 },
+                SOCIAL: { type: Number, default: 0 },
+                ENTERPRISING: { type: Number, default: 0 },
+                CONVENTIONAL: { type: Number, default: 0 },
             },
         },
 

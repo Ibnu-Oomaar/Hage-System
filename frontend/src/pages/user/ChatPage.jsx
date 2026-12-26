@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDispatch, useSelector, useStore } from 'react-redux'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import Artwork from '../../components/art/Artwork.jsx'
 import Button from '../../components/common/Button.jsx'
 import Icon from '../../components/common/Icon.jsx'
 import RichText from '../../components/common/RichText.jsx'
 import ConfirmDialog from '../../components/feedback/ConfirmDialog.jsx'
 import Modal from '../../components/feedback/Modal.jsx'
-import Spinner, { LoadingBlock } from '../../components/feedback/Spinner.jsx'
+import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { Alert, ErrorState } from '../../components/feedback/States.jsx'
 import { TextField } from '../../components/forms/Fields.jsx'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
@@ -25,6 +26,13 @@ import {
 import { formatDate } from '../../utils/format.js'
 
 const MAX_LENGTH = 10000
+
+// Ways to begin. Choosing one only fills the box, so the student can change it.
+const STARTERS = [
+  'How do I choose a faculty?',
+  'What can I study if I like computers?',
+  'How can I prepare for university?',
+]
 
 function ConversationList({ activeId, onNew, className }) {
   const dispatch = useDispatch()
@@ -98,10 +106,19 @@ function RenameDialog({ id, title, onClose }) {
   )
 }
 
+function Avatar() {
+  return (
+    <span aria-hidden="true" className="chip flex size-8 shrink-0 items-center justify-center rounded-full">
+      <Icon name="spark" size={15} />
+    </span>
+  )
+}
+
 function Message({ role, content }) {
   const mine = role === 'user'
   return (
-    <li className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+    <li className={`rise flex items-end gap-2 ${mine ? 'justify-end' : 'justify-start'}`}>
+      {!mine && <Avatar />}
       <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${mine ? 'rounded-br-sm bg-primary text-on-primary' : 'rounded-bl-sm border border-line bg-card'}`}>
         <span className="sr-only">{mine ? 'You said:' : 'HAGE AI said:'}</span>
         {mine ? <p className="whitespace-pre-wrap break-words text-sm leading-6">{content}</p> : <RichText>{content}</RichText>}
@@ -121,6 +138,7 @@ export default function ChatPage() {
   const [draft, setDraft] = useState(location.state?.draft || '')
   const [dialog, setDialog] = useState(null)
   const endRef = useRef(null)
+  const inputRef = useRef(null)
 
   // Both ids are undefined on a new chat, so a message must actually be pending.
   const waiting = busy && Boolean(pendingMessage) && pendingMessage.id === conversationId
@@ -183,7 +201,7 @@ export default function ChatPage() {
   const last = messages.at(-1)
 
   return (
-    <div className="flex h-[calc(100dvh-7rem)] min-h-[30rem] flex-col lg:h-[calc(100dvh-4rem)]">
+    <div className="flex h-[calc(100dvh-7.5rem)] min-h-[28rem] flex-col sm:h-[calc(100dvh-9.5rem)]">
       <div className="mb-3">
         <h1 className="text-2xl font-semibold">AI chat</h1>
         <p className="mt-1 text-sm text-muted">
@@ -195,7 +213,7 @@ export default function ChatPage() {
         <ConversationList
           activeId={conversationId}
           onNew={newChat}
-          className={conversationId ? 'max-md:hidden' : 'max-md:max-h-52'}
+          className={conversationId ? 'max-md:hidden' : 'max-md:max-h-40'}
         />
 
         <section aria-label="Conversation" className="flex min-h-0 flex-col rounded-2xl border border-line">
@@ -233,9 +251,28 @@ export default function ChatPage() {
             ) : !ready ? (
               <LoadingBlock />
             ) : messages.length === 0 && !waiting ? (
-              <p className="mx-auto max-w-sm py-10 text-center text-sm leading-6 text-muted">
-                Ask about subjects, study habits or careers. Your first message becomes the start of the conversation.
-              </p>
+              <div className="mx-auto flex max-w-md flex-col items-center py-4 text-center">
+                <Artwork name="questions" className="w-full max-w-60 max-sm:hidden [@media(max-height:760px)]:hidden" />
+                <p className="mt-3 text-sm leading-6 text-muted">
+                  Ask about subjects, study habits or careers. Your first message becomes the start of the conversation.
+                </p>
+                <ul className="mt-4 flex flex-wrap justify-center gap-2">
+                  {STARTERS.map((text) => (
+                    <li key={text}>
+                      <button
+                        type="button"
+                        className="rounded-full border border-line bg-raised px-3.5 py-2 text-[13px] font-medium transition hover:border-primary hover:text-primary"
+                        onClick={() => {
+                          setDraft(text)
+                          inputRef.current?.focus()
+                        }}
+                      >
+                        {text}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ) : (
               <ul className="space-y-4">
                 {messages.map((message, index) => (
@@ -244,7 +281,9 @@ export default function ChatPage() {
                 {waiting && <Message role="user" content={pendingMessage.content} />}
                 {busy && (
                   <li className="flex items-center gap-2 text-sm text-muted">
-                    <Spinner size={14} /> Writing a reply…
+                    <Avatar />
+                    <span className="typing" aria-hidden="true"><i /><i /><i /></span>
+                    <span className="sr-only">Writing a reply…</span>
                   </li>
                 )}
               </ul>
@@ -264,22 +303,31 @@ export default function ChatPage() {
             <div ref={endRef} />
           </div>
 
-          <form onSubmit={send} className="flex items-end gap-2 border-t border-line p-3">
-            <textarea
-              className="field-control max-h-40 resize-none"
-              rows={2}
-              aria-label="Message"
-              placeholder="Write a message"
-              maxLength={MAX_LENGTH}
-              value={draft}
-              onChange={(event) => setDraft(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) send(event)
-              }}
-            />
-            <Button type="submit" icon="send" disabled={!draft.trim() || busy || !ready} aria-label="Send message">
-              <span className="max-sm:hidden">Send</span>
-            </Button>
+          <form onSubmit={send} className="border-t border-line p-3">
+            <div className="field-box">
+              <textarea
+                ref={inputRef}
+                className="block max-h-40 w-full resize-none bg-transparent px-3.5 pt-3 text-sm leading-6 outline-none"
+                rows={2}
+                aria-label="Message"
+                placeholder="Write a message"
+                maxLength={MAX_LENGTH}
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) send(event)
+                }}
+              />
+              <div className="flex items-center justify-between gap-3 py-2 pl-3.5 pr-2">
+                <p className="text-xs text-muted">
+                  <span className="max-sm:hidden">Enter sends, Shift and Enter starts a new line. </span>
+                  {draft && <span className="tabular-nums">{draft.length}/{MAX_LENGTH}</span>}
+                </p>
+                <Button type="submit" size="sm" icon="send" disabled={!draft.trim() || busy || !ready} aria-label="Send message">
+                  Send
+                </Button>
+              </div>
+            </div>
           </form>
         </section>
       </div>

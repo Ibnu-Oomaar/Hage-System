@@ -1,9 +1,13 @@
 import mongoose from 'mongoose';
 
+import AIRecommendation from '../../schema/aiRecommendation.schema.js';
 import AssessmentResult from '../../schema/assessmentResult.schema.js';
 import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
-import genAI from '../../config/gemini.config.js';
+import { analyzeAssessment } from '../../services/assessmentAnalysis.service.js';
 import { getCurrentAssessmentAccess } from '../../services/assessment.service.js';
+
+const RIASEC_DIMENSIONS = ['REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL'];
+const ASSESSMENT_SECTIONS = ['RIASEC', 'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES'];
 
 // ==========================================
 // HELPER: VALIDATE OBJECT ID
@@ -15,7 +19,7 @@ const isValidObjectId = (id) => {
 
 export const getAssessmentAvailability = async (req, res) => {
     try {
-        const { assessment, activeQuestionCount, isAvailable } =
+        const { assessment, activeQuestionCount, isAvailable, isConfigured, missingSections, missingDimensions } =
             await getCurrentAssessmentAccess();
 
         return res.status(200).json({
@@ -26,6 +30,9 @@ export const getAssessmentAvailability = async (req, res) => {
                     isAvailable,
                     title: assessment.title,
                     activeQuestionCount,
+                    isConfigured,
+                    missingSections,
+                    missingDimensions,
                 },
             },
         });
@@ -53,8 +60,9 @@ export const getAssessmentQuestions = async (req, res) => {
         const assessmentQuestions = await AssessmentQuestion.find({
             assessment: assessment._id,
             status: 'ACTIVE',
+            category: { $in: ASSESSMENT_SECTIONS },
         })
-            .select('question description category questionType options.label options.value isRequired order')
+            .select('question description category riasecDimension questionType options.label options.value isRequired order')
             .sort({ order: 1, _id: 1 });
 
         return res.status(200).json({
@@ -137,6 +145,12 @@ export const submitAssessmentAnswers = async (req, res) => {
             return res.status(400).json({
                 isSuccess: false,
                 message: 'Please provide assessment answers.',
+            });
+        }
+        if (!answers.every((answer) => answer && typeof answer === 'object' && !Array.isArray(answer))) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Each assessment answer must be an object.',
             });
         }
 
@@ -228,7 +242,20 @@ export const submitAssessmentAnswers = async (req, res) => {
             }
 
             const selectedOptions = answer.selectedOptions || [];
-            const textAnswer = answer.textAnswer || null;
+            if (answer.textAnswer != null && typeof answer.textAnswer !== 'string') {
+                return res.status(400).json({
+                    isSuccess: false,
+                    message: 'Text answers must be strings.',
+                });
+            }
+            const textAnswer = typeof answer.textAnswer === 'string' ? answer.textAnswer.trim() : '';
+
+            if (textAnswer.length > 2000) {
+                return res.status(400).json({
+                    isSuccess: false,
+                    message: 'Text answers cannot exceed 2000 characters.',
+                });
+            }
 
             if (!Array.isArray(selectedOptions)) {
                 return res.status(400).json({
@@ -248,7 +275,7 @@ export const submitAssessmentAnswers = async (req, res) => {
 
                 if (
                     question.isRequired &&
-                    (!textAnswer || !textAnswer.trim())
+                    !textAnswer
                 ) {
                     return res.status(400).json({
                         isSuccess: false,
@@ -259,13 +286,20 @@ export const submitAssessmentAnswers = async (req, res) => {
                 formattedAnswers.push({
                     question: question._id,
                     selectedOptions: [],
-                    textAnswer,
+                    textAnswer: textAnswer || null,
                 });
 
                 continue;
             }
 
             // CHOICE QUESTIONS
+            if (textAnswer) {
+                return res.status(400).json({
+                    isSuccess: false,
+                    message: 'Choice questions cannot contain text answers.',
+                });
+            }
+
             if (question.questionType === 'SINGLE_CHOICE') {
                 if (
                     selectedOptions.length !== 1
@@ -388,11 +422,10 @@ export const completeAssessment = async (req, res) => {
             });
         }
 
-        // GET ALL ACTIVE REQUIRED QUESTIONS FOR THIS ASSESSMENT
-        const requiredQuestions = await AssessmentQuestion.find({
+        const activeQuestions = await AssessmentQuestion.find({
             assessment: access.assessment._id,
             status: 'ACTIVE',
-            isRequired: true,
+            category: { $in: ASSESSMENT_SECTIONS },
         });
 
         const answeredQuestionIds = new Set(
@@ -402,17 +435,38 @@ export const completeAssessment = async (req, res) => {
         );
 
         // CHECK REQUIRED ANSWERS
+        const requiredQuestions = activeQuestions.filter((question) => question.isRequired);
         const unansweredQuestions = requiredQuestions.filter(
             (question) =>
                 !answeredQuestionIds.has(question._id.toString())
         );
 
-        if (unansweredQuestions.length > 0) {
+        const unansweredSections = ASSESSMENT_SECTIONS.filter((section) =>
+            !activeQuestions.some((question) =>
+                question.category === section && answeredQuestionIds.has(question._id.toString())
+            )
+        );
+        const unansweredDimensions = RIASEC_DIMENSIONS.filter((dimension) =>
+            !activeQuestions.some((question) =>
+                question.category === 'RIASEC' &&
+                question.riasecDimension === dimension &&
+                answeredQuestionIds.has(question._id.toString())
+            )
+        );
+
+        if (unansweredQuestions.length > 0 || unansweredSections.length > 0 || unansweredDimensions.length > 0) {
             return res.status(400).json({
                 isSuccess: false,
-                message: 'Please answer all required assessment questions.',
+                message: 'Complete every required question, all four assessment sections, and each RIASEC dimension.',
                 data: {
-                    unansweredQuestions: unansweredQuestions.map(
+                    unansweredQuestions: [
+                        ...unansweredQuestions,
+                        ...activeQuestions.filter((question) =>
+                            (unansweredSections.includes(question.category) ||
+                                (question.category === 'RIASEC' && unansweredDimensions.includes(question.riasecDimension))) &&
+                            !answeredQuestionIds.has(question._id.toString())
+                        ),
+                    ].map(
                         (question) => ({
                             questionId: question._id,
                             question: question.question,
@@ -440,14 +494,8 @@ export const completeAssessment = async (req, res) => {
             ])
         );
 
-        // INITIALIZE CATEGORY SCORES
-        const categoryScores = {
-            INTEREST: 0,
-            SKILLS: 0,
-            ACADEMIC_STRENGTH: 0,
-            PERSONALITY: 0,
-            CAREER_PREFERENCE: 0,
-        };
+        const riasecScores = Object.fromEntries(RIASEC_DIMENSIONS.map((dimension) => [dimension, 0]));
+        const sectionScores = Object.fromEntries(ASSESSMENT_SECTIONS.map((section) => [section, 0]));
 
         let totalScore = 0;
 
@@ -465,90 +513,109 @@ export const completeAssessment = async (req, res) => {
                 )
                 .reduce((total, option) => total + option.score, 0);
 
-            categoryScores[question.category] += selectedScores;
+            sectionScores[question.category] += selectedScores;
+            if (question.category === 'RIASEC') {
+                riasecScores[question.riasecDimension] += selectedScores;
+            }
             totalScore += selectedScores;
         }
 
-        // PREPARE AI ANALYSIS DATA
-        const analysisData = assessmentResult.answers.map((answer) => {
-            const question = questionMap.get(
-                answer.question.toString()
-            );
-
-            if (!question) return null;
-
-            const selectedLabels = question.options
-                .filter((option) =>
-                    answer.selectedOptions.includes(option.value)
-                )
-                .map((option) => option.label);
-
-            return {
-                question: question.question,
-                category: question.category,
-                selectedAnswers: selectedLabels,
-                textAnswer: answer.textAnswer,
-            };
-        }).filter(Boolean);
-
-        // GENERATE AI ANALYSIS
-        let aiAnalysis = null;
-
+        let analysis;
         try {
-            const prompt = `
-You are HAGE, an educational and career guidance assistant.
-
-Analyze the student's assessment answers.
-
-Assessment answers:
-${JSON.stringify(analysisData, null, 2)}
-
-Category scores:
-${JSON.stringify(categoryScores, null, 2)}
-
-Total score:
-${totalScore}
-
-Provide:
-1. Student interests.
-2. Identified skills and strengths.
-3. Academic strengths.
-4. Personality observations based on the answers.
-5. Career preferences.
-6. Areas where the student may need improvement.
-7. Practical educational guidance.
-
-Important:
-- Base your analysis on the supplied answers.
-- Do not invent information about the student.
-- Do not make a final faculty recommendation without considering actual HAGE faculty data.
-- Explain uncertainty where information is insufficient.
-`;
-
-            const aiResponse = await genAI.models.generateContent({
-                model: 'gemini-3.5-flash-lite',
-                contents: prompt,
+            analysis = await analyzeAssessment({
+                answers: assessmentResult.answers,
+                questions,
+                riasecScores,
+                sectionScores,
             });
-
-            aiAnalysis = aiResponse.text || null;
         } catch (aiError) {
-            console.error('Assessment AI Analysis Error:', aiError);
+            console.error('Assessment Analysis Error:', aiError);
+            return res.status(502).json({
+                isSuccess: false,
+                message: 'AI analysis is temporarily unavailable. Your answers are saved and the assessment has not been completed.',
+            });
         }
 
-        // SAVE FINAL RESULT
-        assessmentResult.categoryScores = categoryScores;
+        const facultyById = new Map(
+            analysis.faculties.map((faculty) => [faculty.facultyId, faculty])
+        );
+        const selectedFacultyNames = analysis.recommendedFaculties.map(
+            (entry) => facultyById.get(entry.faculty.toString())?.name
+        ).filter(Boolean);
+        const answerText = (category) => analysis.answersWithQuestions
+            .filter((answer) => answer.section === category)
+            .flatMap((answer) => [...answer.selectedAnswers, answer.writtenAnswer])
+            .filter(Boolean)
+            .map((value) => value.slice(0, 500))
+            .filter((value, index, values) => values.indexOf(value) === index)
+            .slice(0, 40);
+
+        const recommendation = await AIRecommendation.create({
+            student: studentId,
+            assessmentResult: assessmentResult._id,
+            recommendedFaculties: analysis.recommendedFaculties,
+            aiExplanation: selectedFacultyNames.length
+                ? analysis.recommendedFaculties.map((entry) => {
+                    const faculty = facultyById.get(entry.faculty.toString());
+                    return `${faculty?.name || 'Recommended faculty'}: ${entry.reason}`;
+                }).join('\n\n').slice(0, 5000)
+                : 'No suitable faculty is currently available in HAGE’s active Somaliland university records. Your assessment analysis is still available above.',
+            basedOn: {
+                interests: answerText('RIASEC'),
+                academicStrengths: answerText('ACADEMIC_STRENGTH'),
+                personalValues: answerText('PERSONAL_VALUES'),
+                preferences: answerText('PREFERENCES'),
+                riasecScores,
+            },
+            model: analysis.model,
+            status: 'GENERATED',
+        });
+
+        assessmentResult.riasecScores = riasecScores;
+        assessmentResult.sectionScores = sectionScores;
+        assessmentResult.assessmentVersion = 'CURRENT';
         assessmentResult.totalScore = totalScore;
-        assessmentResult.aiAnalysis = aiAnalysis;
+        assessmentResult.aiAnalysis = analysis.aiAnalysis;
+        assessmentResult.recommendation = recommendation._id;
         assessmentResult.status = 'COMPLETED';
         assessmentResult.completedAt = new Date();
 
-        await assessmentResult.save();
+        try {
+            await assessmentResult.save();
+        } catch (saveError) {
+            await AIRecommendation.deleteOne({ _id: recommendation._id, student: studentId });
+            throw saveError;
+        }
+
+        const completedResult = await AssessmentResult.findOne({
+            _id: assessmentResult._id,
+            student: studentId,
+        })
+            .populate({
+                path: 'answers.question',
+                select: 'question description category riasecDimension questionType options.label options.value isRequired order',
+            })
+            .populate({
+                path: 'recommendation',
+                populate: [
+                    {
+                        path: 'recommendedFaculties.faculty',
+                        populate: { path: 'department', populate: { path: 'university' } },
+                    },
+                    {
+                        path: 'recommendedFaculties.offeringFaculties',
+                        populate: { path: 'department', populate: { path: 'university' } },
+                    },
+                    { path: 'selectedFaculty' },
+                    { path: 'selectedUniversity' },
+                ],
+            });
 
         return res.status(200).json({
             isSuccess: true,
             message: 'Assessment completed successfully.',
             data: {
-                assessmentResult,
+                assessmentResult: completedResult,
             },
         });
     } catch (error) {
@@ -672,7 +739,22 @@ export const getAssessmentResultById = async (req, res) => {
         })
             .populate({
                 path: 'answers.question',
-                select: 'question description category questionType options.label options.value isRequired order',
+                select: 'question description category riasecDimension questionType options.label options.value isRequired order',
+            })
+            .populate({
+                path: 'recommendation',
+                populate: [
+                    {
+                        path: 'recommendedFaculties.faculty',
+                        populate: { path: 'department', populate: { path: 'university' } },
+                    },
+                    {
+                        path: 'recommendedFaculties.offeringFaculties',
+                        populate: { path: 'department', populate: { path: 'university' } },
+                    },
+                    { path: 'selectedFaculty' },
+                    { path: 'selectedUniversity' },
+                ],
             });
 
         if (!assessmentResult) {

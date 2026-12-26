@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { Link, useParams } from 'react-router-dom'
+import Cover from '../../components/art/Cover.jsx'
 import CompareBar from '../../components/catalog/CompareBar.jsx'
 import DetailFrame from '../../components/catalog/DetailFrame.jsx'
 import FacultyActions from '../../components/catalog/FacultyActions.jsx'
 import Button from '../../components/common/Button.jsx'
 import Card from '../../components/common/Card.jsx'
-import RemoteImage from '../../components/common/RemoteImage.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { UnavailableState } from '../../components/feedback/States.jsx'
 import { isCatalogEnabled } from '../../constants/catalog.js'
@@ -77,7 +77,7 @@ function Faculty({ faculty }) {
 
   return (
     <article>
-      {safeUrl(faculty.image) && <RemoteImage src={faculty.image} className="mb-6 h-48 w-full rounded-2xl sm:h-64" />}
+      <Cover src={faculty.image} seed={faculty._id} className="rise mb-6 h-52 w-full rounded-3xl sm:h-72" />
       <h1 className="text-3xl font-semibold sm:text-4xl">{faculty.name}</h1>
       <div className="mt-4 flex flex-wrap gap-2">
         <FacultyActions facultyId={faculty._id} size="md" />

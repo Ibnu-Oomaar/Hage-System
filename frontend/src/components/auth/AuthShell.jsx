@@ -1,7 +1,27 @@
 import { Link } from 'react-router-dom'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
+import Artwork from '../art/Artwork.jsx'
 import BrandLogo from '../common/BrandLogo.jsx'
+import Icon from '../common/Icon.jsx'
 import ThemeSelector from '../navigation/ThemeSelector.jsx'
+
+const SIDES = {
+  student: {
+    art: 'campus',
+    title: 'Choose what to study with more than guesswork.',
+    points: ['Take an assessment about your interests and skills', 'Get faculty suggestions with reasons', 'Compare your choices side by side'],
+  },
+  account: {
+    art: 'secure',
+    title: 'Your account, kept yours.',
+    points: ['Codes are sent to your Gmail address', 'Passwords need at least 8 characters', 'HAGE never asks for your password by email'],
+  },
+  admin: {
+    art: 'advisors',
+    title: 'The people and places behind every suggestion.',
+    points: ['Manage universities, departments and faculties', 'Write the assessment questions', 'Look after student accounts and advisors'],
+  },
+}
 
 export default function AuthShell({
   children,
@@ -9,77 +29,78 @@ export default function AuthShell({
   subtitle,
   activeTab,
   admin = false,
+  side = admin ? 'admin' : activeTab ? 'student' : 'account',
 }) {
   useDocumentTitle(title)
+  const panel = SIDES[side]
 
   return (
     <main className="auth-shell">
-      <div className="auth-theme-control"><ThemeSelector /></div>
-      <div className="auth-orb auth-orb-purple" aria-hidden="true" />
-      <div className="auth-orb auth-orb-teal" aria-hidden="true" />
-      <div className="auth-illustration" aria-hidden="true">
-        <svg viewBox="0 0 80 54">
-          <path d="m5 18 35-13 35 13-35 13L5 18Z" />
-          <path d="M19 24v13c11 9 31 9 42 0V24M75 19v17" />
-          <circle cx="75" cy="39" r="3" />
-        </svg>
-      </div>
-      <div className="auth-layout">
-        <Link className="auth-brand" to="/" aria-label="HAGE home">
-          <BrandLogo variant="lockup" height={190} className="auth-brand-logo" />
+      <aside className="auth-side banner">
+        <Link className="w-fit" to="/" aria-label="HAGE home">
+          <BrandLogo height={52} />
         </Link>
-
-        <section className="auth-panel" aria-label="Authentication">
-          <div className={`auth-card${admin ? ' auth-card-admin' : ''}`}>
-            {admin && (
-              <div className="portal-badge">
-                <span className="portal-badge-dot" />
-                HAGE ADMIN PORTAL
-              </div>
-            )}
-
-            <header className="auth-heading">
-              <span className="heading-accent" />
-              <h2>{title}</h2>
-              <p>{subtitle}</p>
-            </header>
-
-            {activeTab ? (
-              <nav className="auth-tabs" aria-label="Authentication pages">
-                <Link
-                  className={`auth-tab${activeTab === 'login' ? ' active' : ''}`}
-                  to="/login"
-                >
-                  Login
-                </Link>
-                <Link
-                  className={`auth-tab${activeTab === 'register' ? ' active' : ''}`}
-                  to="/register"
-                >
-                  Sign Up
-                </Link>
-              </nav>
-            ) : !admin ? (
-              <div className="auth-card-topline">
-                <Link to="/login" className="back-link">
-                  <span aria-hidden="true">←</span> Back to sign in
-                </Link>
-                <span className="secure-label">
-                  <span aria-hidden="true">✦</span> Secure access
+        <div className="stage mx-auto w-full max-w-lg" aria-hidden="true">
+          <Artwork name={panel.art} />
+        </div>
+        <div>
+          <p className="display text-3xl xl:text-4xl">{panel.title}</p>
+          <ul className="stagger mt-6 space-y-3">
+            {panel.points.map((point) => (
+              <li key={point} className="flex items-center gap-3 text-sm">
+                <span className="chip flex size-6 shrink-0 items-center justify-center rounded-full">
+                  <Icon name="check" size={14} />
                 </span>
-              </div>
-            ) : null}
+                {point}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </aside>
 
-            {children}
-            {!activeTab && (
-              <footer className="auth-card-footer">
-                <span className="footer-lock" aria-hidden="true">⌑</span>
-                Your information is protected and secure
-              </footer>
-            )}
+      <section className="auth-main" aria-label="Authentication">
+        <div className="auth-topbar">
+          <Link className="lg:hidden" to="/" aria-label="HAGE home">
+            <BrandLogo height={44} />
+          </Link>
+          <div className="ml-auto">
+            <ThemeSelector />
           </div>
-        </section>
-      </div>
+        </div>
+
+        <div className={`auth-card rise${admin ? ' auth-card-admin' : ''}`}>
+          {admin && (
+            <div className="portal-badge">
+              <span className="portal-badge-dot" />
+              HAGE ADMIN PORTAL
+            </div>
+          )}
+
+          <header className="auth-heading">
+            <h1>{title}</h1>
+            <p>{subtitle}</p>
+          </header>
+
+          {activeTab ? (
+            <nav className="auth-tabs" aria-label="Authentication pages">
+              <Link className={`auth-tab${activeTab === 'login' ? ' active' : ''}`} to="/login">
+                Login
+              </Link>
+              <Link className={`auth-tab${activeTab === 'register' ? ' active' : ''}`} to="/register">
+                Sign Up
+              </Link>
+            </nav>
+          ) : !admin ? (
+            <div className="auth-card-topline">
+              <Link to="/login" className="back-link">
+                <span aria-hidden="true">←</span> Back to sign in
+              </Link>
+            </div>
+          ) : null}
+
+          {children}
+        </div>
+      </section>
     </main>
   )
 }

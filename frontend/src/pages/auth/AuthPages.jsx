@@ -9,6 +9,7 @@ import {
   FormDivider,
   FormFeedback,
   MailIcon,
+  PasswordChecks,
   PasswordField,
   SubmitButton,
   UserIcon,
@@ -199,7 +200,8 @@ export function UserRegisterPage() {
   async function handleSubmit(event) {
     event.preventDefault()
     setFormError('')
-    const invalid = gmailError(email)
+    const invalid = (firstName.trim().length < 2 || lastName.trim().length < 2 ? 'Each name needs at least 2 letters.' : '')
+      || gmailError(email)
       || (password.length < 8 ? 'Your password needs at least 8 characters.' : '')
       || (password !== confirmPassword ? 'Your password and confirmation do not match.' : '')
     if (invalid) {
@@ -228,6 +230,7 @@ export function UserRegisterPage() {
             label="First name"
             icon={<UserIcon />}
             autoComplete="given-name"
+            maxLength={50}
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
             placeholder="First name"
@@ -236,6 +239,7 @@ export function UserRegisterPage() {
             id="lastName"
             label="Last name"
             autoComplete="family-name"
+            maxLength={50}
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
             placeholder="Last name"
@@ -265,7 +269,8 @@ export function UserRegisterPage() {
           onChange={(event) => setConfirmPassword(event.target.value)}
           autoComplete="new-password"
         />
-        <p className="field-hint">Use at least 8 characters. We’ll email a 6-digit verification code.</p>
+        <PasswordChecks password={password} confirm={confirmPassword} />
+        <p className="field-hint">We’ll email a 6-digit verification code to your Gmail address.</p>
         <SubmitButton loading={registerStatus === 'pending'}>Create account</SubmitButton>
       </form>
       <GoogleOption
@@ -356,7 +361,7 @@ function VerificationPage({ admin }) {
           onChange={(event) => setEmail(event.target.value)}
           placeholder="you@gmail.com"
         />
-        <label className="field otp-field">
+        <div className="field otp-field">
           <span className="field-label">Verification code</span>
           {expiresIn === null ? (
             <span className="field-hint">Codes last 2 minutes. If yours is older, request a new one below.</span>
@@ -364,7 +369,7 @@ function VerificationPage({ admin }) {
             <OtpExpirationTimer seconds={expiresIn} />
           )}
           <InputOTP value={code} onChange={setCode} />
-        </label>
+        </div>
         <SubmitButton
           loading={verifyStatus === 'pending'}
           disabled={expiresIn === 0 || code.length !== 6}
@@ -527,10 +532,10 @@ export function UserResetPasswordPage() {
             onChange={(event) => setEmail(event.target.value)}
             placeholder="you@gmail.com"
           />
-          <label className="field otp-field">
+          <div className="field otp-field">
             <span className="field-label">Password reset code</span>
             <InputOTP value={code} onChange={setCode} />
-          </label>
+          </div>
           <SubmitButton loading={verifyStatus === 'pending'}>Verify code</SubmitButton>
         </form>
       ) : (
@@ -549,6 +554,7 @@ export function UserResetPasswordPage() {
             onChange={(event) => setConfirmPassword(event.target.value)}
             autoComplete="new-password"
           />
+          <PasswordChecks password={newPassword} confirm={confirmPassword} />
           <SubmitButton loading={resetStatus === 'pending'}>Reset password</SubmitButton>
         </form>
       )}
@@ -616,10 +622,10 @@ export function AdminResetPasswordPage() {
           onChange={(event) => setEmail(event.target.value)}
           placeholder="admin@gmail.com"
         />
-        <label className="field otp-field">
+        <div className="field otp-field">
           <span className="field-label">Password reset code</span>
           <InputOTP value={code} onChange={setCode} />
-        </label>
+        </div>
         <PasswordField
           id="newPassword"
           label="New password"
@@ -634,6 +640,7 @@ export function AdminResetPasswordPage() {
           onChange={(event) => setConfirmPassword(event.target.value)}
           autoComplete="new-password"
         />
+        <PasswordChecks password={newPassword} confirm={confirmPassword} />
         <SubmitButton loading={status === 'pending'}>Reset password</SubmitButton>
       </form>
       <p className="auth-switch"><Link to="/admin/login">Return to admin sign in</Link></p>
