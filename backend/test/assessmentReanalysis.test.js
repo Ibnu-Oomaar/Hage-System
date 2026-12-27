@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 process.env.GEMINI_API_KEY ||= 'assessment-test-key';
 
 const mongoose = (await import('mongoose')).default;
+const Assessment = (await import('../src/schema/assessment.schema.js')).default;
 const AssessmentResult = (await import('../src/schema/assessmentResult.schema.js')).default;
 const AssessmentQuestion = (await import('../src/schema/assessmentQuestion.schema.js')).default;
 const AIRecommendation = (await import('../src/schema/aiRecommendation.schema.js')).default;
 const Faculty = (await import('../src/schema/faculty.schema.js')).default;
 const genAI = (await import('../src/config/gemini.config.js')).default;
 const {
+    completeAssessment,
     getAssessmentResultById,
     reanalyzeAssessment,
 } = await import('../src/controllers/user/assessmentResult.controller.js');
@@ -18,6 +20,8 @@ const scoreKeys = [
     'REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL',
     'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES',
 ];
+
+const scoreFor = (response, dimension) => response.scores.find((score) => score.dimension === dimension);
 
 function makeFixture() {
     const ids = Array.from({ length: 5 }, () => new mongoose.Types.ObjectId());
@@ -51,13 +55,15 @@ function makeFixture() {
         [ids[2].toString(), 'Fairness matters to me'],
         [ids[3].toString(), 'quiet study'],
     ];
-    const scores = Object.fromEntries(scoreKeys.map((key, index) => [key, {
+    const scores = scoreKeys.map((key, index) => ({
+        dimension: key,
         score: 55 + index * 3,
-        explanation: `Evidence supports ${key}.`,
+        questionId: quotes[index][0],
+        exactQuote: quotes[index][1],
+        interpretation: `Evidence supports ${key}.`,
         confidence: 'MEDIUM',
         evidenceStatus: 'SUFFICIENT',
-        evidence: [{ answerId: quotes[index][0], quote: quotes[index][1] }],
-    }]));
+    }));
     const responseText = JSON.stringify({
         analysis: 'Detailed AI analysis based on the saved answers.',
         scores,
@@ -67,6 +73,7 @@ function makeFixture() {
     const result = new AssessmentResult({
         _id: new mongoose.Types.ObjectId(),
         assessment: new mongoose.Types.ObjectId(),
+        resultSlug: `student-assessment-${new mongoose.Types.ObjectId().toString().slice(-8)}`,
         student: studentId,
         answers,
         status: 'COMPLETED',
@@ -80,6 +87,9 @@ function makeFixture() {
 function queryResult(value) {
     const query = {
         populate() { return query; },
+        select() { return query; },
+        sort() { return query; },
+        lean() { return query; },
         then(resolve, reject) { return Promise.resolve(value).then(resolve, reject); },
     };
     return query;
@@ -96,6 +106,11 @@ function responseRecorder() {
 
 function withModelStubs(fixture, generateContent, run) {
     const original = {
+        assessmentFindOne: Assessment.findOne,
+        assessmentFindById: Assessment.findById,
+        assessmentFind: Assessment.find,
+        assessmentUpdateMany: AssessmentResult.updateMany,
+        questionUpdateMany: AssessmentQuestion.updateMany,
         resultFindOne: AssessmentResult.findOne,
         resultCreate: AssessmentResult.create,
         questionFind: AssessmentQuestion.find,
@@ -117,7 +132,21 @@ function withModelStubs(fixture, generateContent, run) {
         return queryResult(fixture.result);
     };
     AssessmentResult.create = async () => { resultCreates += 1; throw new Error('Reanalysis must not create a new assessment result.'); };
-    AssessmentQuestion.find = async () => fixture.questions;
+    Assessment.findOne = async () => ({
+        _id: fixture.result.assessment,
+        slug: 'student-assessment',
+        publicationStatus: 'PUBLISHED',
+        accessStatus: 'OPEN',
+    });
+    Assessment.findById = () => queryResult({
+        _id: fixture.result.assessment,
+        slug: 'student-assessment',
+        title: 'Student assessment',
+    });
+    Assessment.find = () => queryResult([]);
+    AssessmentResult.updateMany = async () => ({ acknowledged: true });
+    AssessmentQuestion.updateMany = async () => ({ acknowledged: true });
+    AssessmentQuestion.find = () => queryResult(fixture.questions);
     AIRecommendation.findOne = async () => recommendation;
     AIRecommendation.create = async (document) => {
         recommendationCreates += 1;
@@ -138,6 +167,11 @@ function withModelStubs(fixture, generateContent, run) {
         .then(run)
         .finally(() => {
             fixture.result.save = originalSave;
+            Assessment.findOne = original.assessmentFindOne;
+            Assessment.findById = original.assessmentFindById;
+            Assessment.find = original.assessmentFind;
+            AssessmentResult.updateMany = original.assessmentUpdateMany;
+            AssessmentQuestion.updateMany = original.questionUpdateMany;
             AssessmentResult.findOne = original.resultFindOne;
             AssessmentResult.create = original.resultCreate;
             AssessmentQuestion.find = original.questionFind;
@@ -183,7 +217,50 @@ test('completed result can be reanalyzed through the student API without changin
     assert.equal(result.recommendationCreates, 1);
     assert.equal(result.resultFindCalls, 5);
     assert.equal(result.resultCreates, 0);
-    assert.equal(result.resultSaves, 3);
+    assert.equal(result.resultSaves, 2);
+});
+
+test('initial completion retries paraphrased evidence, saves results, and keeps submitted answers', async () => {
+    const fixture = makeFixture();
+    fixture.result.status = 'IN_PROGRESS';
+    fixture.result.questionSnapshot = fixture.questions.map((question) => ({
+        question: question._id,
+        prompt: question.question,
+        category: question.category,
+        questionType: question.questionType,
+        options: [],
+        isRequired: true,
+        order: 0,
+    }));
+    const savedAnswers = JSON.stringify(fixture.result.answers);
+    let generateCalls = 0;
+    const result = await withModelStubs(
+        fixture,
+        async () => {
+            generateCalls += 1;
+            if (generateCalls === 1) {
+                const invalid = JSON.parse(fixture.responseText);
+                scoreFor(invalid, 'REALISTIC').exactQuote = 'working on bicycles';
+                return { text: JSON.stringify(invalid) };
+            }
+            return { text: fixture.responseText };
+        },
+        async () => {
+            const response = responseRecorder();
+            await completeAssessment({
+                user: { id: fixture.studentId },
+                params: { assessmentId: fixture.result._id.toString() },
+            }, response);
+            assert.equal(response.statusCode, 200);
+            assert.equal(response.body.data.assessmentResult.status, 'COMPLETED');
+            assert.equal(response.body.data.assessmentResult.scoreDetails.REALISTIC.evidence[0].quote, 'repairing bicycles');
+            assert.equal(JSON.stringify(fixture.result.answers), savedAnswers);
+        },
+    );
+
+    assert.equal(generateCalls, 2);
+    assert.equal(result.resultSaves, 1);
+    assert.equal(result.resultCreates, 0);
 });
 
 test('Gemini failure preserves prior completed analysis and all saved answers', async () => {

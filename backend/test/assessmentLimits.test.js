@@ -13,6 +13,23 @@ const { createAssessmentAttempt, deleteStudentAssessmentAttempt } = await import
 const { analyzeAssessment } = await import('../src/services/assessmentAnalysis.service.js');
 const { generateAIRecommendation } = await import('../src/controllers/user/aiRecommendation.controller.js');
 
+const SCORE_DIMENSIONS = [
+    'REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL',
+    'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES',
+];
+
+function groundedScores(questionId, exactQuote) {
+    return SCORE_DIMENSIONS.map((dimension) => ({
+        dimension,
+        score: 65,
+        questionId: questionId.toString(),
+        exactQuote,
+        interpretation: `The answer indicates evidence relevant to ${dimension}.`,
+        confidence: 'MEDIUM',
+        evidenceStatus: 'SUFFICIENT',
+    }));
+}
+
 function queryResult(value) {
     const query = {
         select() { return query; },
@@ -194,6 +211,7 @@ test('recommendation analysis keeps every suitable database faculty beyond five'
     genAI.models.generateContent = async () => ({
         text: JSON.stringify({
             analysis: 'The assessment supports several fields.',
+            scores: groundedScores(questions[0]._id, answers[0].textAnswer),
             facultyRecommendations: ids.map((id, index) => ({
                 facultyId: id.toString(),
                 reason: `The student's answers support faculty ${index + 1}.`,
@@ -202,11 +220,17 @@ test('recommendation analysis keeps every suitable database faculty beyond five'
     });
 
     try {
-        const analysis = await analyzeAssessment({
+        const studentId = new mongoose.Types.ObjectId();
+        const assessmentResult = {
+            _id: new mongoose.Types.ObjectId(),
+            assessment: new mongoose.Types.ObjectId(),
+            student: studentId,
             answers,
+        };
+        const analysis = await analyzeAssessment({
+            assessmentResult,
+            studentId,
             questions,
-            riasecScores: {},
-            sectionScores: {},
         });
         assert.equal(analysis.recommendedFaculties.length, 7);
         assert.deepEqual(
@@ -240,6 +264,7 @@ test('students can generate preserved recommendation sets from their own complet
     };
     const results = [1, 2].map(() => ({
         _id: new mongoose.Types.ObjectId(),
+        assessment: new mongoose.Types.ObjectId(),
         student: studentId,
         status: 'COMPLETED',
         answers: [{ question: question._id, selectedOptions: [], textAnswer: 'I enjoy both science and art.' }],
@@ -262,7 +287,11 @@ test('students can generate preserved recommendation sets from their own complet
         recommendation._id.toString() === filter._id.toString() && recommendation.student.toString() === filter.student.toString()
     ) || null);
     genAI.models.generateContent = async () => ({
-        text: JSON.stringify({ analysis: 'Your answers support more than one area of study.', facultyRecommendations: [] }),
+        text: JSON.stringify({
+            analysis: 'Your answers support more than one area of study.',
+            scores: groundedScores(question._id, 'I enjoy both science and art.'),
+            facultyRecommendations: [],
+        }),
     });
 
     try {

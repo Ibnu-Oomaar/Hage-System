@@ -61,10 +61,9 @@ export const generateAIRecommendation = async (req, res) => {
         let analysis;
         try {
             analysis = await analyzeAssessment({
-                answers: assessmentResult.answers,
+                assessmentResult,
+                studentId,
                 questions,
-                riasecScores: assessmentResult.riasecScores?.toObject?.() || assessmentResult.riasecScores || {},
-                sectionScores: assessmentResult.sectionScores?.toObject?.() || assessmentResult.sectionScores || {},
             });
         } catch (error) {
             console.error('Generate AI Recommendation Analysis Error:', error);

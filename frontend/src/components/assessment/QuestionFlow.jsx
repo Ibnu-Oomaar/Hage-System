@@ -31,6 +31,22 @@ function savedAnswers(assessment) {
   )
 }
 
+function initialQuestionIndex(assessment, questions) {
+  const orderedQuestions = SECTIONS.flatMap(({ category }) =>
+    questions
+      .filter((question) => question.category === category)
+      .sort((a, b) => a.order - b.order),
+  )
+  const restoredAnswers = savedAnswers(assessment)
+
+  if (Object.keys(restoredAnswers).length === 0 || orderedQuestions.length === 0) return -1
+
+  const firstUnanswered = orderedQuestions.findIndex(
+    (question) => !isAnswered(question, restoredAnswers[question._id]),
+  )
+  return firstUnanswered >= 0 ? firstUnanswered : orderedQuestions.length - 1
+}
+
 const payload = (questions, answers) =>
   questions
     .filter((question) => isAnswered(question, answers[question._id]))
@@ -46,7 +62,7 @@ export default function QuestionFlow({ assessment, questions }) {
   const navigate = useNavigate()
   const { saveStatus, submitStatus, submitError } = useSelector((state) => state.assessment)
   const [answers, setAnswers] = useState(() => savedAnswers(assessment))
-  const [index, setIndex] = useState(-1)
+  const [index, setIndex] = useState(() => initialQuestionIndex(assessment, questions))
   const [problem, setProblem] = useState('')
 
   const orderedQuestions = SECTIONS.flatMap(({ category }) =>

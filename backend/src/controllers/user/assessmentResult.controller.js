@@ -166,6 +166,27 @@ export const createAssessmentResult = async (req, res) => {
             });
         }
 
+        // Starting again resumes the student's latest unfinished attempt. This
+        // keeps saved answers and the question snapshot together while still
+        // allowing a fresh attempt after the current one has been completed.
+        const inProgressAttempt = await AssessmentResult.findOne({
+            student: studentId,
+            assessment: assessment._id,
+            status: 'IN_PROGRESS',
+        }).sort({ updatedAt: -1, createdAt: -1 });
+
+        if (inProgressAttempt) {
+            return res.status(200).json({
+                isSuccess: true,
+                message: 'Your in-progress assessment has been reopened.',
+                data: {
+                    assessmentResult: inProgressAttempt,
+                    assessmentSlug: assessment.slug,
+                    resumed: true,
+                },
+            });
+        }
+
         const questions = await AssessmentQuestion.find({
             assessment: assessment._id,
             status: 'ACTIVE',
@@ -571,7 +592,8 @@ export const completeAssessment = async (req, res) => {
         let analysis;
         try {
             analysis = await analyzeAssessment({
-                answers: assessmentResult.answers,
+                assessmentResult,
+                studentId,
                 questions,
             });
         } catch (aiError) {
@@ -670,7 +692,7 @@ export const reanalyzeAssessment = async (req, res) => {
         const questions = await getQuestionsForAttempt(assessmentResult);
         let analysis;
         try {
-            analysis = await analyzeAssessment({ answers: assessmentResult.answers, questions });
+            analysis = await analyzeAssessment({ assessmentResult, studentId, questions });
         } catch (error) {
             console.error('Assessment Reanalysis Error:', error);
             return res.status(502).json({

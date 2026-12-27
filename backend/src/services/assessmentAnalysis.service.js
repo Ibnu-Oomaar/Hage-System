@@ -9,34 +9,97 @@ const SCORE_DIMENSIONS = [
     'PERSONAL_VALUES',
     'PREFERENCES',
 ];
-const SECTION_KEYS = ['RIASEC', 'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES'];
 const CONFIDENCE_LEVELS = ['LOW', 'MEDIUM', 'HIGH'];
 const EVIDENCE_STATUSES = ['SUFFICIENT', 'LIMITED', 'INSUFFICIENT'];
 
 const normalizeName = (value) => value.trim().toLocaleLowerCase();
 const idOf = (value) => (value?._id || value)?.toString();
+const questionIdOf = (value) => idOf(value)?.trim().toLocaleLowerCase() || '';
 
-function answerDetails(answers, questions) {
+const ANALYSIS_RESPONSE_SCHEMA = {
+    type: 'object',
+    properties: {
+        analysis: { type: 'string' },
+        scores: {
+            type: 'array',
+            minItems: SCORE_DIMENSIONS.length,
+            maxItems: SCORE_DIMENSIONS.length,
+            items: {
+                type: 'object',
+                properties: {
+                    dimension: { type: 'string', enum: SCORE_DIMENSIONS },
+                    score: { type: 'number', minimum: 0, maximum: 100 },
+                    questionId: { type: 'string' },
+                    exactQuote: { type: 'string' },
+                    interpretation: { type: 'string' },
+                    confidence: { type: 'string', enum: CONFIDENCE_LEVELS },
+                    evidenceStatus: { type: 'string', enum: EVIDENCE_STATUSES },
+                },
+                required: [
+                    'dimension', 'score', 'questionId', 'exactQuote', 'interpretation',
+                    'confidence', 'evidenceStatus',
+                ],
+                additionalProperties: false,
+            },
+        },
+        facultyRecommendations: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: {
+                    facultyId: { type: 'string' },
+                    reason: { type: 'string' },
+                },
+                required: ['facultyId', 'reason'],
+                additionalProperties: false,
+            },
+        },
+    },
+    required: ['analysis', 'scores', 'facultyRecommendations'],
+    additionalProperties: false,
+};
+
+function answerDetails(assessmentResult, studentId, questions) {
+    if (!assessmentResult || !studentId || questionIdOf(assessmentResult.student) !== questionIdOf(studentId)) {
+        throw new EvidenceGroundingError('Assessment answers do not belong to the authenticated student.');
+    }
+
+    const answers = assessmentResult.answers || [];
+    const snapshotQuestionIds = new Set(
+        (assessmentResult.questionSnapshot || []).map((snapshot) => questionIdOf(snapshot.question)).filter(Boolean),
+    );
+    const attemptQuestionIds = snapshotQuestionIds.size
+        ? snapshotQuestionIds
+        : new Set(answers.map((answer) => questionIdOf(answer.question)).filter(Boolean));
     const questionMap = new Map(
-        questions.map((question) => [question._id.toString(), question])
+        questions.map((question) => [questionIdOf(question._id), question]),
     );
 
     return answers.map((answer) => {
-        const question = questionMap.get(idOf(answer.question));
-        if (!question) return null;
+        const questionId = questionIdOf(answer.question);
+        const question = questionMap.get(questionId);
+        if (!questionId || !attemptQuestionIds.has(questionId) || !question) {
+            throw new EvidenceGroundingError('A submitted answer is not linked to a question in this assessment attempt.');
+        }
+        if (
+            assessmentResult.assessment && question.assessment &&
+            questionIdOf(assessmentResult.assessment) !== questionIdOf(question.assessment)
+        ) {
+            throw new EvidenceGroundingError('A submitted answer references a question outside this assessment attempt.');
+        }
 
         return {
-            answerId: question._id.toString(),
+            questionId,
             section: question.category,
             riasecDimension: question.riasecDimension || null,
             questionType: question.questionType,
             question: question.question,
-            selectedAnswers: question.options
+            selectedAnswers: (question.options || [])
                 .filter((option) => (answer.selectedOptions || []).includes(option.value))
                 .map((option) => option.label),
-            writtenAnswer: answer.textAnswer || '',
+            writtenAnswer: typeof answer.textAnswer === 'string' ? answer.textAnswer.trim() : '',
         };
-    }).filter(Boolean);
+    });
 }
 
 async function availableFacultyGroups() {
@@ -110,48 +173,35 @@ function parseResponse(responseText) {
     return response;
 }
 
-function makeChoiceScoreDetails(answers, questions) {
-    const questionMap = new Map(questions.map((question) => [question._id.toString(), question]));
-    const values = Object.fromEntries(SCORE_DIMENSIONS.map((key) => [key, { score: 0, maximum: 0, evidence: [] }]));
-
-    for (const answer of answers) {
-        const question = questionMap.get(idOf(answer.question));
-        if (!question || question.questionType === 'TEXT') continue;
-        const key = question.category === 'RIASEC' ? question.riasecDimension : question.category;
-        const target = values[key];
-        if (!target) continue;
-
-        const selected = question.options.filter((option) => (answer.selectedOptions || []).includes(option.value));
-        const maximum = question.questionType === 'MULTIPLE_CHOICE'
-            ? question.options.reduce((total, option) => total + Math.max(0, option.score || 0), 0)
-            : Math.max(0, ...question.options.map((option) => option.score || 0));
-        target.maximum += maximum;
-        target.score += selected.reduce((total, option) => total + (option.score || 0), 0);
-        for (const option of selected) {
-            target.evidence.push({ answerId: question._id.toString(), quote: option.label });
-        }
-    }
-
-    return Object.fromEntries(SCORE_DIMENSIONS.map((key) => {
-        const item = values[key];
-        if (item.maximum === 0) {
-            return [key, {
-                score: 50,
-                explanation: 'There is not enough scored answer evidence to assign a numeric score.',
-                confidence: 'LOW',
-                evidenceStatus: 'INSUFFICIENT',
-                evidence: [],
-            }];
-        }
-        return [key, {
-            score: Math.round((item.score / item.maximum) * 100),
-            explanation: 'Calculated from the scored choices selected in this assessment.',
-            confidence: 'MEDIUM',
-            evidenceStatus: item.evidence.length ? 'SUFFICIENT' : 'LIMITED',
-            evidence: item.evidence,
-        }];
-    }));
+function evidenceTokens(value) {
+    return [...String(value || '').matchAll(/[\p{L}\p{M}\p{N}]+/gu)]
+        .map((match) => ({
+            value: match[0].normalize('NFKC').toLocaleLowerCase(),
+            index: match.index,
+            length: match[0].length,
+        }));
 }
+
+// Return the exact excerpt from the student's answer when Gemini's citation
+// differs only in casing, whitespace, or punctuation. Words are never
+// substituted, so paraphrases cannot pass as quotations.
+function exactAnswerExcerpt(source, candidate) {
+    const sourceTokens = evidenceTokens(source);
+    const candidateTokens = evidenceTokens(candidate);
+    if (candidateTokens.length === 0 || candidateTokens.length > sourceTokens.length) return null;
+
+    for (let start = 0; start <= sourceTokens.length - candidateTokens.length; start += 1) {
+        const matches = candidateTokens.every((token, offset) => token.value === sourceTokens[start + offset].value);
+        if (!matches) continue;
+
+        const first = sourceTokens[start];
+        const last = sourceTokens[start + candidateTokens.length - 1];
+        return source.slice(first.index, last.index + last.length);
+    }
+    return null;
+}
+
+class EvidenceGroundingError extends Error {}
 
 export function aggregateAssessmentScores(scoreDetails) {
     const scoreOf = (key) => Number(scoreDetails?.[key]?.score ?? 50);
@@ -166,39 +216,60 @@ export function aggregateAssessmentScores(scoreDetails) {
     return { riasecScores, sectionScores, totalScore };
 }
 
-function validatedScoreDetails(rawScores, answersWithQuestions, fallbackScores) {
-    if (!rawScores || typeof rawScores !== 'object') return fallbackScores;
+function validatedScoreDetails(rawScores, answersWithQuestions) {
+    if (!Array.isArray(rawScores)) {
+        throw new EvidenceGroundingError('AI returned an invalid assessment score list.');
+    }
 
-    const submittedById = new Map(answersWithQuestions.map((answer) => [answer.answerId, answer]));
+    const submittedById = new Map(answersWithQuestions.map((answer) => [answer.questionId, answer]));
+    const rawByDimension = new Map();
+    for (const raw of rawScores) {
+        if (!raw || !SCORE_DIMENSIONS.includes(raw.dimension) || rawByDimension.has(raw.dimension)) {
+            throw new EvidenceGroundingError('AI returned a missing or duplicate assessment dimension.');
+        }
+        rawByDimension.set(raw.dimension, raw);
+    }
+
     const details = {};
     for (const key of SCORE_DIMENSIONS) {
-        const raw = rawScores[key];
-        if (!raw || typeof raw !== 'object') throw new Error(`AI returned an incomplete score for ${key}.`);
-        const score = Number(raw.score);
-        if (!Number.isFinite(score) || score < 0 || score > 100) throw new Error(`AI returned an invalid score for ${key}.`);
-        if (typeof raw.explanation !== 'string' || !raw.explanation.trim()) throw new Error(`AI returned no explanation for ${key}.`);
-        if (!CONFIDENCE_LEVELS.includes(raw.confidence) || !EVIDENCE_STATUSES.includes(raw.evidenceStatus)) {
-            throw new Error(`AI returned invalid confidence details for ${key}.`);
+        const raw = rawByDimension.get(key);
+        if (!raw || typeof raw !== 'object') {
+            throw new EvidenceGroundingError(`AI returned an incomplete score for ${key}.`);
         }
-        if (!Array.isArray(raw.evidence)) throw new Error(`AI returned invalid evidence for ${key}.`);
+        const score = Number(raw.score);
+        if (!Number.isFinite(score) || score < 0 || score > 100) {
+            throw new EvidenceGroundingError(`AI returned an invalid score for ${key}.`);
+        }
+        if (typeof raw.interpretation !== 'string' || !raw.interpretation.trim()) {
+            throw new EvidenceGroundingError(`AI returned no interpretation for ${key}.`);
+        }
+        if (!CONFIDENCE_LEVELS.includes(raw.confidence) || !EVIDENCE_STATUSES.includes(raw.evidenceStatus)) {
+            throw new EvidenceGroundingError(`AI returned invalid confidence details for ${key}.`);
+        }
 
-        const evidence = raw.evidence.map((item) => {
-            const answer = submittedById.get(String(item.answerId));
-            const quote = typeof item.quote === 'string' ? item.quote.trim() : '';
-            const sources = answer ? [...answer.selectedAnswers, answer.writtenAnswer].filter(Boolean) : [];
-            if (!answer || !quote || !sources.some((source) => source.toLocaleLowerCase().includes(quote.toLocaleLowerCase()))) {
-                throw new Error('AI evidence does not match a submitted answer.');
-            }
-            return { answerId: answer.answerId, quote };
-        });
-
+        const questionId = questionIdOf(raw.questionId);
+        const quote = typeof raw.exactQuote === 'string' ? raw.exactQuote.trim() : '';
         const insufficient = raw.evidenceStatus === 'INSUFFICIENT';
+        const answer = questionId ? submittedById.get(questionId) : null;
+        const sources = answer ? [...answer.selectedAnswers, answer.writtenAnswer].filter(Boolean) : [];
+        const exactQuote = sources.map((source) => exactAnswerExcerpt(source, quote)).find(Boolean);
+
+        if (insufficient) {
+            if (questionId || quote || score !== 50 || raw.confidence !== 'LOW') {
+                throw new EvidenceGroundingError(`Unsupported evidence was returned for insufficient ${key} score.`);
+            }
+        } else if (!answer) {
+            throw new EvidenceGroundingError('AI evidence does not match a submitted answer: questionId is not linked to this assessment attempt.');
+        } else if (!quote || !exactQuote) {
+            throw new EvidenceGroundingError('AI evidence does not match a submitted answer: exactQuote was not found in the cited answer.');
+        }
+
         details[key] = {
             score: insufficient ? 50 : Math.round(score),
-            explanation: raw.explanation.trim().slice(0, 1000),
+            explanation: raw.interpretation.trim().slice(0, 1000),
             confidence: insufficient ? 'LOW' : raw.confidence,
             evidenceStatus: raw.evidenceStatus,
-            evidence: insufficient ? [] : evidence,
+            evidence: insufficient ? [] : [{ answerId: answer.questionId, quote: exactQuote }],
         };
     }
     return details;
@@ -244,14 +315,14 @@ export function createAssessmentAnalyzer({
     generateContent = (request) => genAI.models.generateContent(request),
     wait,
 } = {}) {
-    return async ({ answers, questions }) => {
-        const answersWithQuestions = answerDetails(answers, questions);
+    return async ({ assessmentResult, studentId, questions }) => {
+        const answersWithQuestions = answerDetails(assessmentResult, studentId, questions);
         const faculties = await facultyProvider();
         const facultyCandidates = faculties.map(({ facultyId, name, description }) => ({ facultyId, name, description }));
         const prompt = `
 You are HAGE, an educational and career guidance assistant. Analyze this student's complete assessment and identify evidence-backed score profiles.
 
-Use only submitted answer text and selected choices. For every score, use a 0 to 100 scale. A score of 50 is neutral when there is insufficient evidence; label that dimension INSUFFICIENT, use LOW confidence, and provide no evidence. Never infer a low score from missing evidence. For sufficient or limited evidence, cite one or more exact, contiguous quotes from submitted answers or selected choice labels. Each quote must be verbatim and must include the corresponding answerId. Assess each RIASEC dimension independently; one written response can support several dimensions when its wording provides evidence. Score academic strengths, personal values, and preferences from their corresponding answers.
+Use only the answers attached to this student's assessment attempt. For every score detail return these separate fields: dimension, score, questionId, exactQuote, interpretation, confidence, and evidenceStatus. Use the exact questionId shown in the submitted answer records. exactQuote must be a short, contiguous verbatim quotation from that specific answer, in the student's original language. Never translate or paraphrase exactQuote. interpretation may paraphrase what the exactQuote indicates, but must not claim anything that the quotation does not support. A quote may support any clearly relevant dimension, so do not select a question solely from its category. For a dimension with no supporting answer (including an empty answer), use score 50, confidence LOW, evidenceStatus INSUFFICIENT, and empty strings for questionId and exactQuote. Never invent student statements, skills, credentials, experiences, or interests. Describe a possible strength as an indication when the student expressed interest rather than demonstrated ability.
 
 SUBMITTED ANSWERS:
 ${JSON.stringify(answersWithQuestions)}
@@ -259,20 +330,12 @@ ${JSON.stringify(answersWithQuestions)}
 REAL ACTIVE FACULTY RECORDS IN HAGE:
 ${JSON.stringify(facultyCandidates)}
 
-Return ONLY a JSON object with this shape:
+Return ONLY JSON matching the structured response format supplied by the API. Include exactly one score detail for every dimension listed here: ${SCORE_DIMENSIONS.join(', ')}.
 {
   "analysis": "Personalized written analysis grounded in the student's answers.",
-  "scores": {
-    "REALISTIC": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [{ "answerId": "...", "quote": "exact submitted text" }] },
-    "INVESTIGATIVE": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] },
-    "ARTISTIC": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] },
-    "SOCIAL": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] },
-    "ENTERPRISING": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] },
-    "CONVENTIONAL": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] },
-    "ACADEMIC_STRENGTH": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] },
-    "PERSONAL_VALUES": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] },
-    "PREFERENCES": { "score": 0, "explanation": "...", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT", "evidence": [] }
-  },
+  "scores": [
+    { "dimension": "REALISTIC", "score": 0, "questionId": "exact question ID from a submitted answer", "exactQuote": "short verbatim quote", "interpretation": "paraphrased meaning supported by the quote", "confidence": "LOW|MEDIUM|HIGH", "evidenceStatus": "SUFFICIENT|LIMITED|INSUFFICIENT" }
+  ],
   "facultyRecommendations": [
     { "facultyId": "copy an exact facultyId from the HAGE records", "reason": "..." }
   ]
@@ -280,18 +343,39 @@ Return ONLY a JSON object with this shape:
 
 Recommend every distinct suitable faculty supported by the assessment. Do not invent universities, departments, faculties, or programs. When none are suitable or no faculty records are supplied, return an empty facultyRecommendations array.
 `;
-        const response = await generateWithGeminiRetry(
-            () => generateContent({ model: MODEL, contents: prompt, config: { temperature: 0 } }),
+        const generateResponse = (contents) => generateWithGeminiRetry(
+            () => generateContent({
+                model: MODEL,
+                contents,
+                config: {
+                    temperature: 0,
+                    responseMimeType: 'application/json',
+                    responseJsonSchema: ANALYSIS_RESPONSE_SCHEMA,
+                },
+            }),
             wait,
         );
+        let response = await generateResponse(prompt);
         if (typeof response?.text !== 'string' || !response.text.trim()) throw new Error('AI did not return an assessment analysis.');
 
-        const parsed = parseResponse(response.text);
-        const scoreDetails = validatedScoreDetails(
-            parsed.scores,
-            answersWithQuestions,
-            makeChoiceScoreDetails(answers, questions),
-        );
+        let parsed = parseResponse(response.text);
+        let scoreDetails;
+        try {
+            scoreDetails = validatedScoreDetails(
+                parsed.scores,
+                answersWithQuestions,
+            );
+        } catch (error) {
+            if (!(error instanceof EvidenceGroundingError)) throw error;
+
+            response = await generateResponse(`${prompt}\n\nGROUNDING CORRECTION: The prior JSON failed grounding validation. Regenerate the complete structured response. Copy each questionId and exactQuote from the same submitted answer record. Keep any paraphrase only in interpretation. Do not use an empty answer as evidence. For a dimension with no supporting answer, set score to 50, confidence to LOW, evidenceStatus to INSUFFICIENT, and questionId and exactQuote to empty strings. Do not invent any citation.`);
+            if (typeof response?.text !== 'string' || !response.text.trim()) throw new Error('AI did not return an assessment analysis.');
+            parsed = parseResponse(response.text);
+            scoreDetails = validatedScoreDetails(
+                parsed.scores,
+                answersWithQuestions,
+            );
+        }
         const scores = aggregateAssessmentScores(scoreDetails);
         const recommendedFaculties = recommendationsFromResponse(parsed.facultyRecommendations, faculties);
         return {

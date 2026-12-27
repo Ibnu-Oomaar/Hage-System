@@ -115,9 +115,7 @@ export default function AssessmentPage() {
                     </div>
                     <div className="flex gap-2">
                       <Button
-                        to={item.assessmentSlug
-                          ? `/assessment/${item.assessmentSlug}${item.resultSlug ? `/${item.resultSlug}` : ''}`
-                          : '/assessment'}
+                        to={`/assessment/${encodeURIComponent(item._id)}`}
                         variant={done ? 'secondary' : 'primary'}
                         size="sm"
                       >
