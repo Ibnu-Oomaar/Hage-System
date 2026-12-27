@@ -114,13 +114,15 @@ export default function AssessmentPage() {
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <Button
-                        to={`/assessment/${encodeURIComponent(item._id)}`}
-                        variant={done ? 'secondary' : 'primary'}
-                        size="sm"
-                      >
-                        {done ? 'View attempt' : 'Continue'}
-                      </Button>
+                      {!done && (
+                        <Button
+                          to={`/assessment/${encodeURIComponent(item._id)}`}
+                          variant="primary"
+                          size="sm"
+                        >
+                          Continue
+                        </Button>
+                      )}
                       <Button variant="danger" size="sm" icon="trash" onClick={() => setToDelete(item)}>
                         Delete
                       </Button>
