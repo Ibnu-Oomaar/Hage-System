@@ -19,6 +19,20 @@ export const reportApi = {
       pagination: paginationOf(body.pagination),
     }
   },
+  async summary() {
+    const reportTypes = ['FULL_SYSTEM', 'MODULE', 'CUSTOM']
+    const [overview, ...results] = await Promise.all([
+      reportApi.overview(),
+      ...reportTypes.map((reportType) => reportApi.list({ page: 1, limit: 1, reportType })),
+      reportApi.list({ page: 1, limit: 5 }),
+    ])
+    const recent = results.pop()
+    return {
+      overview,
+      counts: Object.fromEntries(reportTypes.map((type, index) => [type, results[index].pagination.total])),
+      recent: recent.items,
+    }
+  },
   async get(id) {
     const body = await send({ url: `${BASE}/${id}` })
     return body.data.report
@@ -51,11 +65,39 @@ export const reportApi = {
     return body.data
   },
   async download(id) {
-    const response = await api.get(`${BASE}/${id}/download`, {
-      responseType: 'blob',
-      timeout: REPORT_TIMEOUT,
-    })
-    return response.data
+    try {
+      const response = await api.get(`${BASE}/${id}/download`, {
+        responseType: 'blob',
+        timeout: REPORT_TIMEOUT,
+      })
+      const disposition = response.headers['content-disposition'] || ''
+      const encodedName = disposition.match(/filename\*=UTF-8''([^;]+)/i)?.[1]
+      const quotedName = disposition.match(/filename="?([^";]+)"?/i)?.[1]
+      let fileName = encodedName || quotedName || null
+      if (encodedName) {
+        try {
+          fileName = decodeURIComponent(encodedName)
+        } catch {
+          fileName = encodedName
+        }
+      }
+      return {
+        blob: response.data,
+        fileName,
+        mimeType: response.headers['content-type'] || response.data.type,
+      }
+    } catch (error) {
+      if (error.response?.data instanceof Blob) {
+        try {
+          const body = JSON.parse(await error.response.data.text())
+          error.response.data = body
+          if (body.message) error.message = body.message
+        } catch {
+          // Keep Axios's original error when the response is not JSON.
+        }
+      }
+      throw error
+    }
   },
   remove: (id) => send({ method: 'delete', url: `${BASE}/${id}` }),
 }

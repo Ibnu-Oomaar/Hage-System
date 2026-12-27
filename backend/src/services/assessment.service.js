@@ -1,4 +1,7 @@
+import mongoose from 'mongoose';
+
 import Assessment from '../schema/assessment.schema.js';
+import AIRecommendation from '../schema/aiRecommendation.schema.js';
 import AssessmentQuestion from '../schema/assessmentQuestion.schema.js';
 import AssessmentResult from '../schema/assessmentResult.schema.js';
 import { randomBytes } from 'node:crypto';
@@ -66,6 +69,81 @@ export async function createAssessmentAttempt({ studentId, assessment }) {
         resultSlug: await createAssessmentResultSlug(assessment.slug),
         status: 'IN_PROGRESS',
     });
+}
+
+function recommendationsForAttempt(studentId, assessmentResult) {
+    const linked = [{ assessmentResult: assessmentResult._id }];
+
+    if (assessmentResult.recommendation) {
+        linked.push({
+            _id: assessmentResult.recommendation,
+            $or: [
+                { assessmentResult: null },
+                { assessmentResult: assessmentResult._id },
+            ],
+        });
+    }
+
+    return { student: studentId, $or: linked };
+}
+
+function supportsTransactions() {
+    try {
+        const topologyType = mongoose.connection.getClient().topology?.description?.type;
+        return ['ReplicaSetWithPrimary', 'Sharded', 'LoadBalanced'].includes(topologyType);
+    } catch {
+        return false;
+    }
+}
+
+export async function deleteStudentAssessmentAttempt({ studentId, assessmentResultId }) {
+    const ownershipFilter = { _id: assessmentResultId, student: studentId };
+
+    if (supportsTransactions()) {
+        const session = await mongoose.startSession();
+        let deleted = false;
+
+        try {
+            await session.withTransaction(async () => {
+                const assessmentResult = await AssessmentResult.findOne(ownershipFilter).session(session);
+                if (!assessmentResult) return;
+
+                await AIRecommendation.deleteMany(
+                    recommendationsForAttempt(studentId, assessmentResult),
+                    { session },
+                );
+
+                const result = await AssessmentResult.deleteOne(ownershipFilter, { session });
+                if (result.deletedCount !== 1) throw new Error('Assessment attempt changed during deletion.');
+                deleted = true;
+            });
+        } finally {
+            await session.endSession();
+        }
+
+        return deleted;
+    }
+
+    // Standalone MongoDB servers do not support multi-document transactions.
+    // Save dependent documents so they can be restored if attempt deletion fails.
+    const assessmentResult = await AssessmentResult.findOne(ownershipFilter);
+    if (!assessmentResult) return false;
+
+    const recommendationFilter = recommendationsForAttempt(studentId, assessmentResult);
+    const recommendations = await AIRecommendation.find(recommendationFilter).lean();
+    await AIRecommendation.deleteMany(recommendationFilter);
+
+    try {
+        const result = await AssessmentResult.deleteOne(ownershipFilter);
+        if (result.deletedCount !== 1) throw new Error('Assessment attempt changed during deletion.');
+    } catch (error) {
+        if (recommendations.length) {
+            await AIRecommendation.insertMany(recommendations, { ordered: true });
+        }
+        throw error;
+    }
+
+    return true;
 }
 
 export async function ensureAssessmentResultSlug(result, assessment = result?.assessment) {

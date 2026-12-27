@@ -9,6 +9,7 @@ import { createAssessmentRecommendation } from '../../services/aiRecommendation.
 import {
     createAssessmentAttempt,
     createAssessmentResultSlug,
+    deleteStudentAssessmentAttempt,
     ensureAssessmentResultSlug,
     ensureCurrentAssessment,
     getCurrentAssessmentAccess,
@@ -45,6 +46,27 @@ const populateAssessmentResult = (query) => query
             { path: 'selectedUniversity' },
         ],
     });
+
+const getQuestionsForAttempt = async (assessmentResult) => {
+    const answeredQuestionIds = (assessmentResult.answers || []).map((answer) =>
+        answer.question?._id || answer.question
+    ).filter(Boolean);
+    const filters = [];
+
+    if (assessmentResult.assessment) {
+        filters.push({
+            assessment: assessmentResult.assessment?._id || assessmentResult.assessment,
+            category: { $in: ASSESSMENT_SECTIONS },
+            ...(assessmentResult.createdAt ? { createdAt: { $lte: assessmentResult.createdAt } } : {}),
+        });
+    }
+    if (answeredQuestionIds.length) filters.push({ _id: { $in: answeredQuestionIds } });
+    if (filters.length === 0) return [];
+
+    return AssessmentQuestion.find({ $or: filters })
+        .select('question description category riasecDimension questionType options.label options.value isRequired order')
+        .sort({ order: 1, _id: 1 });
+};
 
 export const getAssessmentAvailability = async (req, res) => {
     try {
@@ -716,6 +738,7 @@ export const getAllAssessmentResults = async (req, res) => {
         const resultsWithSlugs = assessmentResults.map((result) => ({
             ...result.toObject(),
             assessmentSlug: assessmentById.get(result.assessment?.toString())?.slug || null,
+            assessmentTitle: assessmentById.get(result.assessment?.toString())?.title || 'Assessment',
         }));
 
         return res.status(200).json({
@@ -778,6 +801,7 @@ export const getAssessmentResultById = async (req, res) => {
 
         const assessment = await Assessment.findById(assessmentResult.assessment).select('title slug');
         await ensureAssessmentResultSlug(assessmentResult, assessment);
+        const assessmentQuestions = await getQuestionsForAttempt(assessmentResult);
 
         return res.status(200).json({
             isSuccess: true,
@@ -786,6 +810,8 @@ export const getAssessmentResultById = async (req, res) => {
                 assessmentResult: {
                     ...assessmentResult.toObject(),
                     assessmentSlug: assessment?.slug || null,
+                    assessmentTitle: assessment?.title || 'Assessment',
+                    assessmentQuestions,
                 },
                 assessment: assessment
                     ? { _id: assessment._id, title: assessment.title, slug: assessment.slug }
@@ -836,8 +862,17 @@ export const getAssessmentResultBySlug = async (req, res) => {
             await ensureAssessmentResultSlug(assessmentResult, assessment);
         }
 
+        const assessmentQuestions = assessmentResult
+            ? await getQuestionsForAttempt(assessmentResult)
+            : [];
+
         const resultWithSlug = assessmentResult
-            ? { ...assessmentResult.toObject(), assessmentSlug: assessment.slug }
+            ? {
+                ...assessmentResult.toObject(),
+                assessmentSlug: assessment.slug,
+                assessmentTitle: assessment.title,
+                assessmentQuestions,
+            }
             : null;
 
         return res.status(200).json({
@@ -854,6 +889,43 @@ export const getAssessmentResultBySlug = async (req, res) => {
         return res.status(500).json({
             isSuccess: false,
             message: 'Internal server error.',
+        });
+    }
+};
+
+export const deleteAssessmentResult = async (req, res) => {
+    try {
+        const studentId = req.user.id;
+        const { assessmentId } = req.params;
+
+        if (!isValidObjectId(assessmentId)) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Invalid assessment ID.',
+            });
+        }
+
+        const deleted = await deleteStudentAssessmentAttempt({
+            studentId,
+            assessmentResultId: assessmentId,
+        });
+
+        if (!deleted) {
+            return res.status(404).json({
+                isSuccess: false,
+                message: 'Assessment result not found.',
+            });
+        }
+
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Assessment attempt and its recommendations were deleted successfully.',
+        });
+    } catch (error) {
+        console.error('Delete Assessment Result Error:', error);
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Assessment attempt could not be deleted safely.',
         });
     }
 };

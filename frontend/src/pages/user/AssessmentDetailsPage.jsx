@@ -31,6 +31,18 @@ const LEGACY_SCORE_FIELDS = [
 function Results({ assessment, onStartAnother, onGenerateRecommendations, generationStatus }) {
   const recommendation = assessment.recommendation
   const recommendedFaculties = recommendation?.recommendedFaculties || []
+  const answersByQuestion = new Map((assessment.answers || []).map((answer) => [
+    (answer.question?._id || answer.question)?.toString(),
+    answer,
+  ]))
+  const questionsById = new Map()
+  for (const question of assessment.assessmentQuestions || []) questionsById.set(question._id.toString(), question)
+  for (const answer of assessment.answers || []) {
+    if (answer.question && typeof answer.question === 'object') {
+      questionsById.set(answer.question._id.toString(), answer.question)
+    }
+  }
+  const attemptQuestions = [...questionsById.values()]
   const isCurrentAssessment = assessment.assessmentVersion === 'CURRENT'
   const riasecHighest = Math.max(1, ...RIASEC_DIMENSIONS.map((dimension) => assessment.riasecScores?.[dimension] || 0))
 
@@ -42,6 +54,7 @@ function Results({ assessment, onStartAnother, onGenerateRecommendations, genera
         actions={(
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon="plus" onClick={onStartAnother}>Start another attempt</Button>
+            <Button to="/assessment" variant="secondary">Assessment history</Button>
             <Button icon="spark" loading={generationStatus === 'loading'} onClick={onGenerateRecommendations}>
               Generate another recommendation set
             </Button>
@@ -146,20 +159,20 @@ function Results({ assessment, onStartAnother, onGenerateRecommendations, genera
         </Card>
       )}
 
-      {assessment.answers?.length > 0 && (
+      {attemptQuestions.length > 0 && (
         <Card className="mt-4">
           <details>
-            <summary className="font-semibold">Your answers ({assessment.answers.length})</summary>
+            <summary className="font-semibold">Questions and answers ({attemptQuestions.length})</summary>
             <dl className="mt-3 divide-y divide-line">
-              {assessment.answers.map((answer, index) => {
-                const question = typeof answer.question === 'object' ? answer.question : null
-                const chosen = answer.selectedOptions
+              {attemptQuestions.map((question, index) => {
+                const answer = answersByQuestion.get(question._id.toString())
+                const chosen = answer?.selectedOptions
                   ?.map((value) => question?.options?.find((option) => option.value === value)?.label || value)
                   .join(', ')
                 return (
                   <div key={question?._id || index} className="py-3 text-sm">
                     <dt className="font-medium">{question?.question || 'Question no longer available'}</dt>
-                    <dd className="mt-1 text-muted">{chosen || answer.textAnswer}</dd>
+                    <dd className="mt-1 text-muted">{chosen || answer?.textAnswer || 'No answer submitted'}</dd>
                   </div>
                 )
               })}

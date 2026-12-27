@@ -8,6 +8,7 @@ import adminDepartmentsReducer from './admin/departmentSlice.js'
 import adminFacultiesReducer from './admin/facultySlice.js'
 import adminProfileReducer from './admin/adminProfileSlice.js'
 import adminQuestionsReducer from './admin/assessmentQuestionSlice.js'
+import adminReportsReducer from './admin/reportSlice.js'
 import adminUniversitiesReducer from './admin/universitySlice.js'
 import adminUsersReducer from './admin/userManagementSlice.js'
 
@@ -54,6 +55,7 @@ const appReducer = combineReducers({
   adminFaculties: adminFacultiesReducer,
   adminCareerPaths: adminCareerPathsReducer,
   adminQuestions: adminQuestionsReducer,
+  adminReports: adminReportsReducer,
   adminAdvisors: adminAdvisorsReducer,
   adminUsers: adminUsersReducer,
 })
@@ -75,6 +77,7 @@ const ADMIN_DATA = [
   'adminFaculties',
   'adminCareerPaths',
   'adminQuestions',
+  'adminReports',
   'adminAdvisors',
   'adminUsers',
 ]

@@ -9,6 +9,7 @@ export const fetchQuestions = createApiThunk('assessment/questions', () => fetch
 export const startAssessment = createApiThunk('assessment/start', () => assessmentApi.create(), {
   condition: (_, { getState }) => getState().assessment.startStatus !== 'loading',
 })
+export const deleteAssessment = createApiThunk('assessment/delete', (id) => assessmentApi.remove(id))
 
 export const saveProgress = createApiThunk(
   'assessment/saveProgress',
@@ -127,6 +128,10 @@ const assessmentSlice = createSlice({
       .addCase(submitAssessment.rejected, (state, action) => {
         state.submitStatus = 'failed'
         state.submitError = action.payload
+      })
+      .addCase(deleteAssessment.fulfilled, (state, action) => {
+        state.items = state.items.filter((item) => item._id !== action.meta.arg)
+        state.pagination.total = Math.max(0, state.pagination.total - 1)
       })
   },
 })

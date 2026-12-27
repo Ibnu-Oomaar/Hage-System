@@ -28,6 +28,7 @@ export const AdminCareerPaths = lazy(() => import('../pages/admin/CareerPathsPag
 export const AdminQuestions = lazy(() => import('../pages/admin/QuestionsPage.jsx'))
 export const AdminAdvisors = lazy(() => import('../pages/admin/AdvisorsPage.jsx'))
 export const AdminUsers = lazy(() => import('../pages/admin/UsersPage.jsx'))
+export const AdminReports = lazy(() => import('../pages/admin/ReportsPage.jsx'))
 export const AdminAccount = lazy(() => import('../pages/admin/AccountPage.jsx'))
 
 const auth = (name) => lazy(() => import('../pages/auth/AuthPages.jsx').then((module) => ({ default: module[name] })))

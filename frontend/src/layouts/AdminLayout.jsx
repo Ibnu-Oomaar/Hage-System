@@ -32,6 +32,10 @@ const GROUPS = [
       { to: '/admin/account', label: 'My account', icon: 'info' },
     ],
   },
+  {
+    label: 'Operations',
+    items: [{ to: '/admin/reports', label: 'Reports', icon: 'report' }],
+  },
 ]
 
 const SEARCH_SCOPES = [
@@ -49,6 +53,7 @@ const TABS = [
   { to: '/admin/faculties', label: 'Faculties' },
   { to: '/admin/users', label: 'Students' },
   { to: '/admin/assessment-questions', label: 'Questions' },
+  { to: '/admin/reports', label: 'Reports' },
 ]
 
 // The icon rail carries every section; "My account" is in the profile menu.

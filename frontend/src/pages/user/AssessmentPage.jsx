@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { StatusBadge } from '../../components/common/Badge.jsx'
@@ -6,13 +6,14 @@ import Button from '../../components/common/Button.jsx'
 import Card from '../../components/common/Card.jsx'
 import PageHeader from '../../components/common/PageHeader.jsx'
 import Pagination from '../../components/common/Pagination.jsx'
+import ConfirmDialog from '../../components/feedback/ConfirmDialog.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { EmptyState, ErrorState } from '../../components/feedback/States.jsx'
 import { FilterSelect } from '../../components/forms/Fields.jsx'
 import { ASSESSMENT_STATUSES, PAGE_SIZE } from '../../constants/options.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
-import { fetchAssessments, startAssessment } from '../../redux/user/assessmentSlice.js'
+import { deleteAssessment, fetchAssessments, startAssessment } from '../../redux/user/assessmentSlice.js'
 import { formatDateTime, plural } from '../../utils/format.js'
 
 export default function AssessmentPage() {
@@ -21,6 +22,8 @@ export default function AssessmentPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { items, pagination, listStatus, listError, startStatus } = useSelector((state) => state.assessment)
+  const [toDelete, setToDelete] = useState(null)
+  const [deleting, setDeleting] = useState(false)
   const page = Number(params.get('page')) || 1
   const status = params.get('status') || ''
 
@@ -38,6 +41,21 @@ export default function AssessmentPage() {
       const skippedDuplicate = error?.name === 'ConditionError'
         || error?.message?.startsWith('Aborted due to condition callback')
       if (!skippedDuplicate && error?.message) dispatch(notify(error.message, 'error'))
+    }
+  }
+
+  async function confirmDelete() {
+    if (!toDelete) return
+    setDeleting(true)
+    try {
+      await dispatch(deleteAssessment(toDelete._id)).unwrap()
+      dispatch(notify('Assessment attempt deleted.'))
+      setToDelete(null)
+      await load()
+    } catch (error) {
+      if (error?.message) dispatch(notify(error.message, 'error'))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -84,6 +102,7 @@ export default function AssessmentPage() {
                 <li key={item._id}>
                   <Card className="flex flex-wrap items-center justify-between gap-3">
                     <div>
+                      <p className="text-sm text-muted">{item.assessmentTitle || 'Assessment'}</p>
                       <p className="font-semibold">
                         Attempt {item._id.slice(-6)} · started {formatDateTime(item.createdAt)}
                       </p>
@@ -93,15 +112,20 @@ export default function AssessmentPage() {
                         {done && ` saved, score ${item.totalScore} · completed ${formatDateTime(item.completedAt)}`}
                       </p>
                     </div>
-                    <Button
-                      to={item.assessmentSlug
-                        ? `/assessment/${item.assessmentSlug}${item.resultSlug ? `/${item.resultSlug}` : ''}`
-                        : '/assessment'}
-                      variant={done ? 'secondary' : 'primary'}
-                      size="sm"
-                    >
-                      {done ? 'View results' : 'Continue'}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        to={item.assessmentSlug
+                          ? `/assessment/${item.assessmentSlug}${item.resultSlug ? `/${item.resultSlug}` : ''}`
+                          : '/assessment'}
+                        variant={done ? 'secondary' : 'primary'}
+                        size="sm"
+                      >
+                        {done ? 'View attempt' : 'Continue'}
+                      </Button>
+                      <Button variant="danger" size="sm" icon="trash" onClick={() => setToDelete(item)}>
+                        Delete
+                      </Button>
+                    </div>
                   </Card>
                 </li>
               )
@@ -115,6 +139,18 @@ export default function AssessmentPage() {
         </>
       )}
 
+      {toDelete && (
+        <ConfirmDialog
+          title="Delete this assessment attempt?"
+          confirmLabel="Delete attempt"
+          destructive
+          loading={deleting}
+          onConfirm={confirmDelete}
+          onClose={() => !deleting && setToDelete(null)}
+        >
+          This removes only attempt {toDelete._id.slice(-6)} and recommendations linked to it. Shared assessment questions and all other attempts remain.
+        </ConfirmDialog>
+      )}
     </>
   )
 }

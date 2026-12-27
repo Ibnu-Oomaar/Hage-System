@@ -15,6 +15,7 @@ export const adminRoutes = (
       <Route path="assessment-questions" element={<Page.AdminQuestions />} />
       <Route path="advisors" element={<Page.AdminAdvisors />} />
       <Route path="users" element={<Page.AdminUsers />} />
+      <Route path="reports" element={<Page.AdminReports />} />
       <Route path="account" element={<Page.AdminAccount />} />
       <Route path="*" element={<Navigate to="/admin/dashboard" replace />} />
     </Route>

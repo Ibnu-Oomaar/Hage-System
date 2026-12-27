@@ -9,7 +9,7 @@ const AssessmentQuestion = (await import('../src/schema/assessmentQuestion.schem
 const AIRecommendation = (await import('../src/schema/aiRecommendation.schema.js')).default;
 const Faculty = (await import('../src/schema/faculty.schema.js')).default;
 const genAI = (await import('../src/config/gemini.config.js')).default;
-const { createAssessmentAttempt } = await import('../src/services/assessment.service.js');
+const { createAssessmentAttempt, deleteStudentAssessmentAttempt } = await import('../src/services/assessment.service.js');
 const { analyzeAssessment } = await import('../src/services/assessmentAnalysis.service.js');
 const { generateAIRecommendation } = await import('../src/controllers/user/aiRecommendation.controller.js');
 
@@ -17,6 +17,8 @@ function queryResult(value) {
     const query = {
         select() { return query; },
         populate() { return query; },
+        session() { return query; },
+        lean() { return query; },
         then(resolve, reject) { return Promise.resolve(value).then(resolve, reject); },
     };
     return query;
@@ -62,6 +64,106 @@ test('the same student can start multiple independent attempts of the same asses
     } finally {
         AssessmentResult.exists = original.exists;
         AssessmentResult.create = original.create;
+    }
+});
+
+test('deleting one attempt removes only its student-owned recommendations and preserves shared questions', async () => {
+    const original = {
+        resultFindOne: AssessmentResult.findOne,
+        resultDeleteOne: AssessmentResult.deleteOne,
+        recommendationFind: AIRecommendation.find,
+        recommendationDeleteMany: AIRecommendation.deleteMany,
+        getClient: mongoose.connection.getClient,
+    };
+    const studentId = new mongoose.Types.ObjectId();
+    const resultId = new mongoose.Types.ObjectId();
+    const pointerRecommendationId = new mongoose.Types.ObjectId();
+    const assessmentResult = {
+        _id: resultId,
+        student: studentId,
+        recommendation: pointerRecommendationId,
+    };
+    const linked = [
+        { _id: new mongoose.Types.ObjectId(), student: studentId, assessmentResult: resultId },
+        { _id: pointerRecommendationId, student: studentId, assessmentResult: null },
+    ];
+    let deletedRecommendationFilter;
+    let deletedAttemptFilter;
+
+    mongoose.connection.getClient = () => ({ topology: { description: { type: 'Single' } } });
+    AssessmentResult.findOne = (filter) => {
+        assert.equal(filter.student.toString(), studentId.toString());
+        assert.equal(filter._id.toString(), resultId.toString());
+        return queryResult(assessmentResult);
+    };
+    AssessmentResult.deleteOne = async (filter) => {
+        deletedAttemptFilter = filter;
+        return { deletedCount: 1 };
+    };
+    AIRecommendation.find = (filter) => {
+        assert.equal(filter.student.toString(), studentId.toString());
+        return queryResult(linked);
+    };
+    AIRecommendation.deleteMany = async (filter) => {
+        deletedRecommendationFilter = filter;
+        return { deletedCount: linked.length };
+    };
+
+    try {
+        const deleted = await deleteStudentAssessmentAttempt({ studentId, assessmentResultId: resultId });
+        assert.equal(deleted, true);
+        assert.equal(deletedAttemptFilter._id.toString(), resultId.toString());
+        assert.equal(deletedAttemptFilter.student.toString(), studentId.toString());
+        assert.equal(deletedRecommendationFilter.student.toString(), studentId.toString());
+        assert.equal(deletedRecommendationFilter.$or[0].assessmentResult.toString(), resultId.toString());
+        assert.equal(deletedRecommendationFilter.$or[1]._id.toString(), pointerRecommendationId.toString());
+    } finally {
+        AssessmentResult.findOne = original.resultFindOne;
+        AssessmentResult.deleteOne = original.resultDeleteOne;
+        AIRecommendation.find = original.recommendationFind;
+        AIRecommendation.deleteMany = original.recommendationDeleteMany;
+        mongoose.connection.getClient = original.getClient;
+    }
+});
+
+test('deleting an attempt uses a MongoDB transaction when the connected topology supports it', async () => {
+    const original = {
+        resultFindOne: AssessmentResult.findOne,
+        resultDeleteOne: AssessmentResult.deleteOne,
+        recommendationDeleteMany: AIRecommendation.deleteMany,
+        getClient: mongoose.connection.getClient,
+        startSession: mongoose.startSession,
+    };
+    const studentId = new mongoose.Types.ObjectId();
+    const resultId = new mongoose.Types.ObjectId();
+    const assessmentResult = { _id: resultId, recommendation: null };
+    let transactionCalls = 0;
+    let sessionEnded = false;
+    const session = {
+        async withTransaction(callback) {
+            transactionCalls += 1;
+            await callback();
+        },
+        async endSession() { sessionEnded = true; },
+    };
+
+    mongoose.connection.getClient = () => ({ topology: { description: { type: 'ReplicaSetWithPrimary' } } });
+    mongoose.startSession = async () => session;
+    AssessmentResult.findOne = () => queryResult(assessmentResult);
+    AIRecommendation.deleteMany = async () => ({ deletedCount: 1 });
+    AssessmentResult.deleteOne = async () => ({ deletedCount: 1 });
+
+    try {
+        const deleted = await deleteStudentAssessmentAttempt({ studentId, assessmentResultId: resultId });
+        assert.equal(deleted, true);
+        assert.equal(transactionCalls, 1);
+        assert.equal(sessionEnded, true);
+    } finally {
+        AssessmentResult.findOne = original.resultFindOne;
+        AssessmentResult.deleteOne = original.resultDeleteOne;
+        AIRecommendation.deleteMany = original.recommendationDeleteMany;
+        mongoose.connection.getClient = original.getClient;
+        mongoose.startSession = original.startSession;
     }
 });
 
