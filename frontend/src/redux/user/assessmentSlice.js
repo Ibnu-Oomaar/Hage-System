@@ -4,7 +4,7 @@ import { fetchAssessmentQuestions } from '../../services/api/user/catalogApi.js'
 import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 
 export const fetchAssessments = createApiThunk('assessment/list', (params) => assessmentApi.list(params))
-export const fetchAssessment = createApiThunk('assessment/get', (id) => assessmentApi.get(id))
+export const fetchAssessment = createApiThunk('assessment/get', ({ slug, resultSlug }) => assessmentApi.get(slug, resultSlug))
 export const fetchQuestions = createApiThunk('assessment/questions', () => fetchAssessmentQuestions())
 export const startAssessment = createApiThunk('assessment/start', () => assessmentApi.create(), {
   condition: (_, { getState }) => getState().assessment.startStatus !== 'loading',
@@ -33,6 +33,9 @@ const initialState = {
   listStatus: 'idle',
   listError: null,
   current: null,
+  currentAssessment: null,
+  currentRouteKey: null,
+  currentRequestId: null,
   currentStatus: 'idle',
   currentError: null,
   questions: [],
@@ -63,18 +66,24 @@ const assessmentSlice = createSlice({
         state.listStatus = 'failed'
         state.listError = action.payload
       })
-      .addCase(fetchAssessment.pending, (state) => {
+      .addCase(fetchAssessment.pending, (state, action) => {
         state.current = null
+        state.currentAssessment = null
+        state.currentRouteKey = `${action.meta.arg.slug}/${action.meta.arg.resultSlug || ''}`
+        state.currentRequestId = action.meta.requestId
         state.currentStatus = 'loading'
         state.currentError = null
         state.submitStatus = 'idle'
         state.submitError = null
       })
       .addCase(fetchAssessment.fulfilled, (state, action) => {
-        state.current = action.payload
+        if (state.currentRequestId !== action.meta.requestId) return
+        state.current = action.payload.assessmentResult
+        state.currentAssessment = action.payload.assessment || action.payload.assessmentResult?.assessment || null
         state.currentStatus = 'succeeded'
       })
       .addCase(fetchAssessment.rejected, (state, action) => {
+        if (state.currentRequestId !== action.meta.requestId) return
         state.currentStatus = 'failed'
         state.currentError = action.payload
       })

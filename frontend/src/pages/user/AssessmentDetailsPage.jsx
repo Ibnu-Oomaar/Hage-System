@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import QuestionFlow from '../../components/assessment/QuestionFlow.jsx'
 import Button from '../../components/common/Button.jsx'
 import Card, { CardTitle } from '../../components/common/Card.jsx'
@@ -9,7 +9,8 @@ import RichText from '../../components/common/RichText.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { EmptyState, ErrorState } from '../../components/feedback/States.jsx'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
-import { fetchAssessment, fetchQuestions } from '../../redux/user/assessmentSlice.js'
+import { fetchAssessment, fetchQuestions, startAssessment } from '../../redux/user/assessmentSlice.js'
+import { notify } from '../../redux/shared/notificationSlice.js'
 import { formatDateTime, humanize } from '../../utils/format.js'
 
 const RIASEC_DIMENSIONS = ['REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL']
@@ -163,17 +164,26 @@ function Results({ assessment }) {
 
 export default function AssessmentDetailsPage() {
   useDocumentTitle('Assessment')
-  const { assessmentId } = useParams()
+  const { slug, resultSlug } = useParams()
   const dispatch = useDispatch()
-  const { current, currentStatus, currentError, questions, questionsStatus, questionsError } = useSelector(
+  const navigate = useNavigate()
+  const { current, currentAssessment, currentRouteKey, currentStatus, currentError, questions, questionsStatus, questionsError, startStatus } = useSelector(
     (state) => state.assessment,
   )
   const unfinished = current?.status === 'IN_PROGRESS'
 
   const load = useCallback(() => {
-    dispatch(fetchAssessment(assessmentId))
-  }, [assessmentId, dispatch])
+    dispatch(fetchAssessment({ slug, resultSlug }))
+  }, [dispatch, resultSlug, slug])
   useEffect(load, [load])
+
+  useEffect(() => {
+    if (!current?.assessmentSlug || !current.resultSlug) return
+    const canonicalPath = `/assessment/${current.assessmentSlug}/${current.resultSlug}`
+    if (slug !== current.assessmentSlug || resultSlug !== current.resultSlug) {
+      navigate(canonicalPath, { replace: true })
+    }
+  }, [current, navigate, resultSlug, slug])
 
   useEffect(() => {
     if (unfinished) dispatch(fetchQuestions())
@@ -182,8 +192,31 @@ export default function AssessmentDetailsPage() {
   if (currentStatus === 'failed') {
     return <ErrorState error={currentError} onRetry={load} actions={<Button to="/assessment">All assessments</Button>} />
   }
-  // `current` can still hold the previous assessment for one render.
-  if (currentStatus !== 'succeeded' || current?._id !== assessmentId) return <LoadingBlock />
+  if (currentStatus !== 'succeeded' || currentRouteKey !== `${slug}/${resultSlug || ''}`) return <LoadingBlock />
+  if (!current && currentAssessment) {
+    async function start() {
+      try {
+        const started = await dispatch(startAssessment()).unwrap()
+        navigate(`/assessment/${started.assessmentSlug}/${started.assessmentResult.resultSlug}`)
+      } catch (error) {
+        if (error?.message) dispatch(notify(error.message, 'error'))
+      }
+    }
+
+    return (
+      <>
+        <PageHeader title={currentAssessment.title} description="Explore your interests, strengths, values, and preferences." />
+        <Card>
+          <CardTitle>Start your assessment</CardTitle>
+          <p className="mb-4 text-sm leading-6 text-muted">
+            Your answers will be saved to your assessment history and used to prepare your personalized analysis.
+          </p>
+          <Button loading={startStatus === 'loading'} onClick={start}>Start assessment</Button>
+        </Card>
+      </>
+    )
+  }
+  if (!current) return <ErrorState error="Assessment result not found." actions={<Button to="/assessment">All assessments</Button>} />
   if (!unfinished) return <Results assessment={current} />
 
   if (questionsStatus === 'failed') {

@@ -7,6 +7,7 @@ import { QuestionPreview } from '../../components/admin/previews.jsx'
 import { StatusBadge } from '../../components/common/Badge.jsx'
 import { Alert } from '../../components/feedback/States.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
+import { TextField } from '../../components/forms/Fields.jsx'
 import { QUESTION_CATEGORIES, QUESTION_TYPES, RIASEC_DIMENSIONS } from '../../constants/options.js'
 import { assessmentQuestionApi } from '../../services/api/admin/assessmentQuestionApi.js'
 import { adminQuestions } from '../../redux/admin/assessmentQuestionSlice.js'
@@ -104,6 +105,7 @@ function AssessmentAvailability() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [title, setTitle] = useState('')
 
   const load = useCallback(async (showLoading = false) => {
     if (showLoading) {
@@ -111,7 +113,9 @@ function AssessmentAvailability() {
       setError('')
     }
     try {
-      setSettings(await assessmentQuestionApi.getSettings())
+      const next = await assessmentQuestionApi.getSettings()
+      setSettings(next)
+      setTitle(next.assessment.title)
     } catch (requestError) {
       setError(requestError?.message || 'Assessment settings could not be loaded.')
     } finally {
@@ -123,7 +127,10 @@ function AssessmentAvailability() {
     let current = true
     assessmentQuestionApi.getSettings()
       .then((next) => {
-        if (current) setSettings(next)
+        if (current) {
+          setSettings(next)
+          setTitle(next.assessment.title)
+        }
       })
       .catch((requestError) => {
         if (current) setError(requestError?.message || 'Assessment settings could not be loaded.')
@@ -142,11 +149,12 @@ function AssessmentAvailability() {
     try {
       const next = await assessmentQuestionApi.updateSettings(statuses)
       setSettings(next)
-      dispatch(notify(
-        next.assessment.publicationStatus === 'PUBLISHED' && next.assessment.accessStatus === 'OPEN'
+      setTitle(next.assessment.title)
+      dispatch(notify(statuses.title !== undefined
+        ? `Assessment name saved. Student URL: /assessment/${next.assessment.slug}`
+        : next.assessment.publicationStatus === 'PUBLISHED' && next.assessment.accessStatus === 'OPEN'
           ? 'Assessment is published and open to students.'
-          : 'Student access is closed.',
-      ))
+          : 'Student access is closed.'))
     } catch (requestError) {
       setError(requestError?.message || 'Assessment settings could not be updated.')
     } finally {
@@ -188,6 +196,25 @@ function AssessmentAvailability() {
         {' · '}Student access: <strong className="text-ink">{humanize(assessment.accessStatus)}</strong>
         {' · '}{activeQuestionCount} active questions
       </p>
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="min-w-60 flex-1">
+          <TextField
+            label="Assessment name"
+            value={title}
+            maxLength={150}
+            required
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </div>
+        <Button
+          variant="secondary"
+          loading={saving}
+          disabled={!title.trim() || title.trim() === assessment.title}
+          onClick={() => update({ title: title.trim() })}
+        >
+          Save name
+        </Button>
+      </div>
       <Alert tone={available ? 'success' : isConfigured ? 'warning' : 'error'}>
         {available
           ? 'Students can start the assessment.'

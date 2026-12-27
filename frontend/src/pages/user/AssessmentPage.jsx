@@ -35,7 +35,7 @@ export default function AssessmentPage() {
   async function start() {
     try {
       const assessment = await dispatch(startAssessment()).unwrap()
-      navigate(`/assessment/${assessment._id}`)
+      navigate(`/assessment/${assessment.assessmentSlug}/${assessment.assessmentResult.resultSlug}`)
     } catch (error) {
       if (error?.message) dispatch(notify(error.message, 'error'))
     }
@@ -103,7 +103,13 @@ export default function AssessmentPage() {
                       </p>
                     </div>
                     <div className="flex gap-2">
-                      <Button to={`/assessment/${item._id}`} variant={done ? 'secondary' : 'primary'} size="sm">
+                      <Button
+                        to={item.assessmentSlug
+                          ? `/assessment/${item.assessmentSlug}${item.resultSlug ? `/${item.resultSlug}` : ''}`
+                          : '/assessment'}
+                        variant={done ? 'secondary' : 'primary'}
+                        size="sm"
+                      >
                         {done ? 'View results' : 'Continue'}
                       </Button>
                       {!done && (

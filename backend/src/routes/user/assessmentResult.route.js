@@ -8,6 +8,7 @@ import {
     getAllAssessmentResults,
     getAssessmentQuestions,
     getAssessmentResultById,
+    getAssessmentResultBySlug,
     submitAssessmentAnswers,
 } from '../../controllers/user/assessmentResult.controller.js';
 
@@ -30,6 +31,9 @@ router.patch('/:assessmentId/answers', submitAssessmentAnswers);
 router.patch('/:assessmentId/complete', completeAssessment);
 
 router.get('/', getAllAssessmentResults);
+
+router.get('/by-assessment/:slug/:resultSlug', getAssessmentResultBySlug);
+router.get('/by-assessment/:slug', getAssessmentResultBySlug);
 
 router.get('/:assessmentId', getAssessmentResultById);
 

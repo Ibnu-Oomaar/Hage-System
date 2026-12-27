@@ -1,6 +1,8 @@
 import Assessment from '../schema/assessment.schema.js';
 import AssessmentQuestion from '../schema/assessmentQuestion.schema.js';
 import AssessmentResult from '../schema/assessmentResult.schema.js';
+import { randomBytes } from 'node:crypto';
+import { uniqueSlugFor } from '../utils/slug.js';
 
 const CURRENT_ASSESSMENT_KEY = 'student-assessment';
 const REQUIRED_SECTIONS = ['RIASEC', 'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES'];
@@ -22,6 +24,18 @@ export async function ensureCurrentAssessment() {
         throw new Error('The current assessment could not be loaded.');
     }
 
+    // Backfill legacy records in place. Saving preserves every MongoDB _id and
+    // lets the schema hook choose a unique slug from each record's title.
+    const assessmentsWithoutSlug = await Assessment.find({
+        $or: [{ slug: null }, { slug: { $exists: false } }, { slug: '' }],
+    }).sort({ _id: 1 });
+    for (const legacyAssessment of assessmentsWithoutSlug) {
+        await legacyAssessment.save();
+    }
+    if (!assessment.slug) {
+        assessment = await Assessment.findOne({ key: CURRENT_ASSESSMENT_KEY });
+    }
+
     await Promise.all([
         AssessmentQuestion.updateMany(
             { $or: [{ assessment: null }, { assessment: { $exists: false } }] },
@@ -34,6 +48,25 @@ export async function ensureCurrentAssessment() {
     ]);
 
     return assessment;
+}
+
+export async function createAssessmentResultSlug(assessmentSlug) {
+    const prefix = assessmentSlug || 'assessment';
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+        const candidate = `${prefix}-${randomBytes(6).toString('hex')}`;
+        if (!(await AssessmentResult.exists({ resultSlug: candidate }))) return candidate;
+    }
+    throw new Error('Could not create a unique assessment result URL.');
+}
+
+export async function ensureAssessmentResultSlug(result, assessment = result?.assessment) {
+    if (result?.resultSlug) return result.resultSlug;
+    const assessmentSlug = assessment?.slug;
+    if (!result || !assessmentSlug) return null;
+
+    result.resultSlug = await createAssessmentResultSlug(assessmentSlug);
+    await result.save();
+    return result.resultSlug;
 }
 
 export async function getCurrentAssessmentAccess() {

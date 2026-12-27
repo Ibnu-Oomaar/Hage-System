@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { uniqueSlugFor } from '../utils/slug.js';
 
 const assessmentSchema = new mongoose.Schema(
     {
@@ -18,6 +19,15 @@ const assessmentSchema = new mongoose.Schema(
             default: 'Student assessment',
         },
 
+        slug: {
+            type: String,
+            required: true,
+            unique: true,
+            sparse: true,
+            trim: true,
+            lowercase: true,
+        },
+
         publicationStatus: {
             type: String,
             enum: ['DRAFT', 'PUBLISHED'],
@@ -34,6 +44,12 @@ const assessmentSchema = new mongoose.Schema(
         timestamps: true,
     }
 );
+
+assessmentSchema.pre('validate', async function generateAssessmentSlug() {
+    if (this.isNew || this.isModified('title') || !this.slug) {
+        this.slug = await uniqueSlugFor(this.constructor, this.title, this._id);
+    }
+});
 
 const Assessment = mongoose.model('Assessment', assessmentSchema);
 

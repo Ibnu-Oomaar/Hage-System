@@ -9,6 +9,16 @@ const assessmentResultSchema = new mongoose.Schema(
             index: true,
         },
 
+        // Public attempt identifier used with the assessment slug in browser URLs.
+        // Database relationships continue to use the AssessmentResult _id.
+        resultSlug: {
+            type: String,
+            trim: true,
+            lowercase: true,
+            unique: true,
+            sparse: true,
+        },
+
         student: {
             type: mongoose.Schema.Types.ObjectId,
             ref: 'User',

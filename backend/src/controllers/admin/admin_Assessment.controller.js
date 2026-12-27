@@ -38,17 +38,25 @@ export const getCurrentAssessmentSettings = async (req, res) => {
 
 export const updateCurrentAssessmentSettings = async (req, res) => {
     try {
-        const { publicationStatus, accessStatus } = req.body;
+        const { title, publicationStatus, accessStatus } = req.body;
         const allowedPublicationStatuses = ['DRAFT', 'PUBLISHED'];
         const allowedAccessStatuses = ['CLOSED', 'OPEN'];
 
         if (
+            title === undefined &&
             publicationStatus === undefined &&
             accessStatus === undefined
         ) {
             return res.status(400).json({
                 isSuccess: false,
-                message: 'Provide a publication or access status to update.',
+                message: 'Provide an assessment name, publication status, or access status to update.',
+            });
+        }
+
+        if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.trim().length > 150)) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Assessment name must contain between 1 and 150 characters.',
             });
         }
 
@@ -101,11 +109,12 @@ export const updateCurrentAssessmentSettings = async (req, res) => {
             });
         }
 
-        if (nextPublicationStatus === 'DRAFT' && accessStatus === undefined) {
+        if (publicationStatus !== undefined && nextPublicationStatus === 'DRAFT' && accessStatus === undefined) {
             nextAccessStatus = 'CLOSED';
         }
 
         if (
+            (publicationStatus !== undefined || accessStatus !== undefined) &&
             nextPublicationStatus === 'PUBLISHED' &&
             activeQuestionCount === 0
         ) {
@@ -116,6 +125,7 @@ export const updateCurrentAssessmentSettings = async (req, res) => {
         }
 
         if (
+            (publicationStatus !== undefined || accessStatus !== undefined) &&
             nextAccessStatus === 'OPEN' &&
             (nextPublicationStatus !== 'PUBLISHED' || activeQuestionCount === 0)
         ) {
@@ -127,6 +137,7 @@ export const updateCurrentAssessmentSettings = async (req, res) => {
 
         assessment.publicationStatus = nextPublicationStatus;
         assessment.accessStatus = nextAccessStatus;
+        if (title !== undefined) assessment.title = title.trim();
         await assessment.save();
 
         const settings = await settingsFor(assessment);

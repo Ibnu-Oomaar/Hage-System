@@ -37,6 +37,10 @@ const getItems = (section) => section?.data?.items ?? []
 const getTotal = (section) =>
   section?.data?.pagination?.total ?? getItems(section).length
 
+const assessmentPath = (item) => item?.assessmentSlug
+  ? `/assessment/${item.assessmentSlug}${item.resultSlug ? `/${item.resultSlug}` : ''}`
+  : '/assessment'
+
 
 /* --------------------------------------------------
    Determine the student's next step
@@ -58,7 +62,7 @@ function nextStep({
   if (unfinished) {
     return {
       text: 'You started an assessment and have not completed it.',
-      to: `/assessment/${unfinished._id}`,
+      to: assessmentPath(unfinished),
       action: 'Continue assessment',
     }
   }
@@ -71,7 +75,7 @@ function nextStep({
     if (completed) {
       return {
         text: 'Your assessment is complete. Check your analysis and faculty recommendations.',
-        to: `/assessment/${completed._id}`,
+        to: assessmentPath(completed),
         action: 'Open your results',
       }
     }
@@ -183,7 +187,7 @@ function activityRows({
       detail: plural(item.answers?.length ?? 0, 'answer'),
       status: item.status,
       date: item.createdAt,
-      to: `/assessment/${item._id}`,
+      to: assessmentPath(item),
     })),
 
     ...getItems(recommendations).map((item) => {

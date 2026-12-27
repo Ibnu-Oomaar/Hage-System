@@ -8,7 +8,8 @@ export const userRoutes = (
     <Route element={<UserLayout />}>
       <Route path="dashboard" element={<Page.Dashboard />} />
       <Route path="assessment" element={<Page.Assessment />} />
-      <Route path="assessment/:assessmentId" element={<Page.AssessmentDetails />} />
+      <Route path="assessment/:slug" element={<Page.AssessmentDetails />} />
+      <Route path="assessment/:slug/:resultSlug" element={<Page.AssessmentDetails />} />
       <Route path="recommendations" element={<Page.Recommendations />} />
       <Route path="recommendations/:recommendationId" element={<Page.RecommendationDetails />} />
       <Route path="compare" element={<Page.Compare />} />

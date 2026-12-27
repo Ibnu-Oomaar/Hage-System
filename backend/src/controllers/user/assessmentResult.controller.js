@@ -1,10 +1,16 @@
 import mongoose from 'mongoose';
 
 import AIRecommendation from '../../schema/aiRecommendation.schema.js';
+import Assessment from '../../schema/assessment.schema.js';
 import AssessmentResult from '../../schema/assessmentResult.schema.js';
 import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
 import { analyzeAssessment } from '../../services/assessmentAnalysis.service.js';
-import { getCurrentAssessmentAccess } from '../../services/assessment.service.js';
+import {
+    createAssessmentResultSlug,
+    ensureAssessmentResultSlug,
+    ensureCurrentAssessment,
+    getCurrentAssessmentAccess,
+} from '../../services/assessment.service.js';
 
 const RIASEC_DIMENSIONS = ['REALISTIC', 'INVESTIGATIVE', 'ARTISTIC', 'SOCIAL', 'ENTERPRISING', 'CONVENTIONAL'];
 const ASSESSMENT_SECTIONS = ['RIASEC', 'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', 'PREFERENCES'];
@@ -16,6 +22,27 @@ const ASSESSMENT_SECTIONS = ['RIASEC', 'ACADEMIC_STRENGTH', 'PERSONAL_VALUES', '
 const isValidObjectId = (id) => {
     return mongoose.Types.ObjectId.isValid(id);
 };
+
+const populateAssessmentResult = (query) => query
+    .populate({
+        path: 'answers.question',
+        select: 'question description category riasecDimension questionType options.label options.value isRequired order',
+    })
+    .populate({
+        path: 'recommendation',
+        populate: [
+            {
+                path: 'recommendedFaculties.faculty',
+                populate: { path: 'department', populate: { path: 'university' } },
+            },
+            {
+                path: 'recommendedFaculties.offeringFaculties',
+                populate: { path: 'department', populate: { path: 'university' } },
+            },
+            { path: 'selectedFaculty' },
+            { path: 'selectedUniversity' },
+        ],
+    });
 
 export const getAssessmentAvailability = async (req, res) => {
     try {
@@ -29,6 +56,7 @@ export const getAssessmentAvailability = async (req, res) => {
                 availability: {
                     isAvailable,
                     title: assessment.title,
+                    slug: assessment.slug,
                     activeQuestionCount,
                     isConfigured,
                     missingSections,
@@ -101,6 +129,7 @@ export const createAssessmentResult = async (req, res) => {
         const assessmentResult = await AssessmentResult.create({
             assessment: assessment._id,
             student: studentId,
+            resultSlug: await createAssessmentResultSlug(assessment.slug),
             status: 'IN_PROGRESS',
         });
 
@@ -109,6 +138,7 @@ export const createAssessmentResult = async (req, res) => {
             message: 'Assessment started successfully.',
             data: {
                 assessmentResult,
+                assessmentSlug: assessment.slug,
             },
         });
     } catch (error) {
@@ -644,6 +674,9 @@ export const getAllAssessmentResults = async (req, res) => {
     try {
         const studentId = req.user.id;
 
+        // Also backfills Assessment slugs and legacy result references in place.
+        const currentAssessment = await ensureCurrentAssessment();
+
         const {
             page = 1,
             limit = 10,
@@ -697,6 +730,25 @@ export const getAllAssessmentResults = async (req, res) => {
             AssessmentResult.countDocuments(filter),
         ]);
 
+        const relatedAssessmentIds = [...new Set(assessmentResults
+            .map((result) => result.assessment?.toString())
+            .filter(Boolean))];
+        const relatedAssessments = relatedAssessmentIds.length
+            ? await Assessment.find({ _id: { $in: relatedAssessmentIds } }).select('title slug')
+            : [];
+        const assessmentById = new Map(relatedAssessments.map((item) => [item._id.toString(), item]));
+        if (!assessmentById.has(currentAssessment._id.toString())) {
+            assessmentById.set(currentAssessment._id.toString(), currentAssessment);
+        }
+        await Promise.all(assessmentResults.map((result) => {
+            const assessment = assessmentById.get(result.assessment?.toString());
+            return ensureAssessmentResultSlug(result, assessment);
+        }));
+        const resultsWithSlugs = assessmentResults.map((result) => ({
+            ...result.toObject(),
+            assessmentSlug: assessmentById.get(result.assessment?.toString())?.slug || null,
+        }));
+
         return res.status(200).json({
             isSuccess: true,
             message: 'Assessment results retrieved successfully.',
@@ -708,7 +760,7 @@ export const getAllAssessmentResults = async (req, res) => {
                 totalPages: Math.ceil(total / limitNumber),
             },
             data: {
-                assessmentResults,
+                assessmentResults: resultsWithSlugs,
             },
         });
     } catch (error) {
@@ -739,30 +791,14 @@ export const getAssessmentResultById = async (req, res) => {
             });
         }
 
-        // FIND STUDENT ASSESSMENT
-        const assessmentResult = await AssessmentResult.findOne({
+        // Ensure legacy results have an Assessment relationship and public slugs.
+        await ensureCurrentAssessment();
+
+        // FIND STUDENT ASSESSMENT (ObjectId route retained temporarily for old links).
+        const assessmentResult = await populateAssessmentResult(AssessmentResult.findOne({
             _id: assessmentId,
             student: studentId,
-        })
-            .populate({
-                path: 'answers.question',
-                select: 'question description category riasecDimension questionType options.label options.value isRequired order',
-            })
-            .populate({
-                path: 'recommendation',
-                populate: [
-                    {
-                        path: 'recommendedFaculties.faculty',
-                        populate: { path: 'department', populate: { path: 'university' } },
-                    },
-                    {
-                        path: 'recommendedFaculties.offeringFaculties',
-                        populate: { path: 'department', populate: { path: 'university' } },
-                    },
-                    { path: 'selectedFaculty' },
-                    { path: 'selectedUniversity' },
-                ],
-            });
+        }));
 
         if (!assessmentResult) {
             return res.status(404).json({
@@ -771,15 +807,80 @@ export const getAssessmentResultById = async (req, res) => {
             });
         }
 
+        const assessment = await Assessment.findById(assessmentResult.assessment).select('title slug');
+        await ensureAssessmentResultSlug(assessmentResult, assessment);
+
         return res.status(200).json({
             isSuccess: true,
             message: 'Assessment result retrieved successfully.',
             data: {
-                assessmentResult,
+                assessmentResult: {
+                    ...assessmentResult.toObject(),
+                    assessmentSlug: assessment?.slug || null,
+                },
+                assessment: assessment
+                    ? { _id: assessment._id, title: assessment.title, slug: assessment.slug }
+                    : null,
             },
         });
     } catch (error) {
         console.error('Get Assessment Result By ID Error:', error);
+
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Internal server error.',
+        });
+    }
+};
+
+// Resolve a student's attempt using the readable Assessment slug. A root slug
+// URL opens the newest attempt, while a resultSlug keeps older attempts distinct.
+export const getAssessmentResultBySlug = async (req, res) => {
+    try {
+        const studentId = req.user.id;
+        const { slug, resultSlug } = req.params;
+        await ensureCurrentAssessment();
+        const assessment = await Assessment.findOne({ slug });
+
+        if (!assessment) {
+            return res.status(404).json({
+                isSuccess: false,
+                message: 'Assessment not found.',
+            });
+        }
+
+        const filter = { student: studentId, assessment: assessment._id };
+        if (resultSlug) filter.resultSlug = resultSlug;
+
+        let query = AssessmentResult.findOne(filter);
+        if (!resultSlug) query = query.sort({ createdAt: -1 });
+        const assessmentResult = await populateAssessmentResult(query);
+
+        if (!assessmentResult && resultSlug) {
+            return res.status(404).json({
+                isSuccess: false,
+                message: 'Assessment result not found.',
+            });
+        }
+
+        if (assessmentResult) {
+            await ensureAssessmentResultSlug(assessmentResult, assessment);
+        }
+
+        const resultWithSlug = assessmentResult
+            ? { ...assessmentResult.toObject(), assessmentSlug: assessment.slug }
+            : null;
+
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Assessment retrieved successfully.',
+            data: {
+                assessment: { _id: assessment._id, title: assessment.title, slug: assessment.slug },
+                assessmentResult: resultWithSlug,
+            },
+        });
+    } catch (error) {
+        console.error('Get Assessment Result By Slug Error:', error);
 
         return res.status(500).json({
             isSuccess: false,

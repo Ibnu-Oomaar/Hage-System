@@ -8,13 +8,27 @@ export const assessmentApi = {
     const body = await send({ url: BASE, params: cleanParams(params) })
     return { items: body.data.assessmentResults, pagination: paginationOf(body.pagination) }
   },
-  async get(id) {
-    const body = await send({ url: `${BASE}/${id}` })
-    return body.data.assessmentResult
+  async get(slug, resultSlug) {
+    const attemptPath = resultSlug ? `/${encodeURIComponent(resultSlug)}` : ''
+    const slugUrl = `${BASE}/by-assessment/${encodeURIComponent(slug)}${attemptPath}`
+    try {
+      const body = await send({ url: slugUrl })
+      return body.data
+    } catch (slugError) {
+      // Resolve older ObjectId URLs during the transition. A valid 24 character
+      // assessment slug still wins because this fallback happens only on 404.
+      if (!/^[a-f\d]{24}$/i.test(slug || '') || slugError?.response?.status !== 404) throw slugError
+      const body = await send({ url: `${BASE}/${slug}` })
+      const assessmentResult = body.data.assessmentResult
+      return { assessmentResult, assessment: body.data.assessment || null }
+    }
   },
   async create() {
     const body = await send({ method: 'post', url: BASE, data: {} })
-    return body.data.assessmentResult
+    return {
+      assessmentResult: body.data.assessmentResult,
+      assessmentSlug: body.data.assessmentSlug,
+    }
   },
   async saveAnswers(id, answers) {
     const body = await send({ method: 'patch', url: `${BASE}/${id}/answers`, data: { answers } })
