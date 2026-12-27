@@ -62,11 +62,26 @@ export async function createAssessmentResultSlug(assessmentSlug) {
     throw new Error('Could not create a unique assessment result URL.');
 }
 
-export async function createAssessmentAttempt({ studentId, assessment }) {
+export async function createAssessmentAttempt({ studentId, assessment, questions = [] }) {
     return AssessmentResult.create({
         assessment: assessment._id,
         student: studentId,
         resultSlug: await createAssessmentResultSlug(assessment.slug),
+        questionSnapshot: questions.map((question) => ({
+            question: question._id,
+            prompt: question.question,
+            description: question.description,
+            category: question.category,
+            riasecDimension: question.riasecDimension,
+            questionType: question.questionType,
+            options: (question.options || []).map((option) => ({
+                label: option.label,
+                value: option.value,
+                score: option.score,
+            })),
+            isRequired: question.isRequired,
+            order: question.order,
+        })),
         status: 'IN_PROGRESS',
     });
 }

@@ -47,7 +47,23 @@ const populateAssessmentResult = (query) => query
         ],
     });
 
+const snapshotQuestionsForAttempt = (assessmentResult) => (assessmentResult.questionSnapshot || [])
+    .map((snapshot) => ({
+        _id: snapshot.question?._id || snapshot.question,
+        question: snapshot.prompt,
+        description: snapshot.description,
+        category: snapshot.category,
+        riasecDimension: snapshot.riasecDimension,
+        questionType: snapshot.questionType,
+        options: snapshot.options || [],
+        isRequired: snapshot.isRequired,
+        order: snapshot.order,
+    }))
+    .sort((left, right) => left.order - right.order || left._id.toString().localeCompare(right._id.toString()));
+
 const getQuestionsForAttempt = async (assessmentResult) => {
+    if (assessmentResult.questionSnapshot?.length) return snapshotQuestionsForAttempt(assessmentResult);
+
     const answeredQuestionIds = (assessmentResult.answers || []).map((answer) =>
         answer.question?._id || answer.question
     ).filter(Boolean);
@@ -150,7 +166,12 @@ export const createAssessmentResult = async (req, res) => {
             });
         }
 
-        const assessmentResult = await createAssessmentAttempt({ studentId, assessment });
+        const questions = await AssessmentQuestion.find({
+            assessment: assessment._id,
+            status: 'ACTIVE',
+            category: { $in: ASSESSMENT_SECTIONS },
+        }).sort({ order: 1, _id: 1 });
+        const assessmentResult = await createAssessmentAttempt({ studentId, assessment, questions });
 
         return res.status(201).json({
             isSuccess: true,
@@ -258,11 +279,13 @@ export const submitAssessmentAnswers = async (req, res) => {
         }
 
         // GET ACTIVE QUESTIONS
-        const questions = await AssessmentQuestion.find({
-            _id: { $in: questionIds },
-            assessment: access.assessment._id,
-            status: 'ACTIVE',
-        });
+        const questions = assessmentResult.questionSnapshot?.length
+            ? snapshotQuestionsForAttempt(assessmentResult).filter((question) => questionIds.includes(question._id.toString()))
+            : await AssessmentQuestion.find({
+                _id: { $in: questionIds },
+                assessment: access.assessment._id,
+                status: 'ACTIVE',
+            });
 
         if (questions.length !== questionIds.length) {
             return res.status(400).json({
@@ -471,11 +494,13 @@ export const completeAssessment = async (req, res) => {
             });
         }
 
-        const activeQuestions = await AssessmentQuestion.find({
-            assessment: access.assessment._id,
-            status: 'ACTIVE',
-            category: { $in: ASSESSMENT_SECTIONS },
-        });
+        const activeQuestions = assessmentResult.questionSnapshot?.length
+            ? snapshotQuestionsForAttempt(assessmentResult)
+            : await AssessmentQuestion.find({
+                assessment: access.assessment._id,
+                status: 'ACTIVE',
+                category: { $in: ASSESSMENT_SECTIONS },
+            });
 
         const answeredQuestionIds = new Set(
             assessmentResult.answers.map(
@@ -533,56 +558,21 @@ export const completeAssessment = async (req, res) => {
         }
 
         // GET ANSWERED QUESTIONS
-        const questionIds = assessmentResult.answers.map(
-            (answer) => answer.question
-        );
+        const questionIds = assessmentResult.answers.map((answer) => answer.question);
 
-        const questions = await AssessmentQuestion.find({
-            _id: { $in: questionIds },
-            assessment: access.assessment._id,
-            status: 'ACTIVE',
-        });
-
-        const questionMap = new Map(
-            questions.map((question) => [
-                question._id.toString(),
-                question,
-            ])
-        );
-
-        const riasecScores = Object.fromEntries(RIASEC_DIMENSIONS.map((dimension) => [dimension, 0]));
-        const sectionScores = Object.fromEntries(ASSESSMENT_SECTIONS.map((section) => [section, 0]));
-
-        let totalScore = 0;
-
-        // CALCULATE SCORES FROM SAVED ANSWERS
-        for (const answer of assessmentResult.answers) {
-            const question = questionMap.get(
-                answer.question.toString()
-            );
-
-            if (!question) continue;
-
-            const selectedScores = question.options
-                .filter((option) =>
-                    answer.selectedOptions.includes(option.value)
-                )
-                .reduce((total, option) => total + option.score, 0);
-
-            sectionScores[question.category] += selectedScores;
-            if (question.category === 'RIASEC') {
-                riasecScores[question.riasecDimension] += selectedScores;
-            }
-            totalScore += selectedScores;
-        }
+        const questions = assessmentResult.questionSnapshot?.length
+            ? snapshotQuestionsForAttempt(assessmentResult)
+            : await AssessmentQuestion.find({
+                _id: { $in: questionIds },
+                assessment: access.assessment._id,
+                status: 'ACTIVE',
+            });
 
         let analysis;
         try {
             analysis = await analyzeAssessment({
                 answers: assessmentResult.answers,
                 questions,
-                riasecScores,
-                sectionScores,
             });
         } catch (aiError) {
             console.error('Assessment Analysis Error:', aiError);
@@ -596,13 +586,15 @@ export const completeAssessment = async (req, res) => {
             studentId,
             assessmentResultId: assessmentResult._id,
             analysis,
-            riasecScores,
+            riasecScores: analysis.riasecScores,
         });
 
-        assessmentResult.riasecScores = riasecScores;
-        assessmentResult.sectionScores = sectionScores;
+        assessmentResult.riasecScores = analysis.riasecScores;
+        assessmentResult.sectionScores = analysis.sectionScores;
+        assessmentResult.scoreDetails = analysis.scoreDetails;
+        assessmentResult.analysisStatus = 'SUCCEEDED';
         assessmentResult.assessmentVersion = 'CURRENT';
-        assessmentResult.totalScore = totalScore;
+        assessmentResult.totalScore = analysis.totalScore;
         assessmentResult.aiAnalysis = analysis.aiAnalysis;
         assessmentResult.recommendation = recommendation._id;
         assessmentResult.status = 'COMPLETED';
@@ -653,6 +645,100 @@ export const completeAssessment = async (req, res) => {
             isSuccess: false,
             message: 'Internal server error.',
         });
+    }
+};
+
+// Recalculate a completed result from its saved answers without creating a new
+// attempt or changing those answers. Older results may have only choice totals.
+export const reanalyzeAssessment = async (req, res) => {
+    let createdRecommendationId = null;
+    try {
+        const studentId = req.user.id;
+        const { assessmentId } = req.params;
+        if (!isValidObjectId(assessmentId)) {
+            return res.status(400).json({ isSuccess: false, message: 'Invalid assessment ID.' });
+        }
+
+        const assessmentResult = await AssessmentResult.findOne({ _id: assessmentId, student: studentId });
+        if (!assessmentResult) {
+            return res.status(404).json({ isSuccess: false, message: 'Assessment result not found.' });
+        }
+        if (assessmentResult.status !== 'COMPLETED') {
+            return res.status(400).json({ isSuccess: false, message: 'Only completed assessment results can be rescored.' });
+        }
+
+        const questions = await getQuestionsForAttempt(assessmentResult);
+        let analysis;
+        try {
+            analysis = await analyzeAssessment({ answers: assessmentResult.answers, questions });
+        } catch (error) {
+            console.error('Assessment Reanalysis Error:', error);
+            return res.status(502).json({
+                isSuccess: false,
+                message: 'Assessment scores could not be recalculated. Your saved answers and previous results are unchanged.',
+            });
+        }
+
+        let recommendation = assessmentResult.recommendation
+            ? await AIRecommendation.findOne({ _id: assessmentResult.recommendation, student: studentId })
+            : null;
+        if (!recommendation) {
+            recommendation = await createAssessmentRecommendation({
+                studentId,
+                assessmentResultId: assessmentResult._id,
+                analysis,
+                riasecScores: analysis.riasecScores,
+            });
+            createdRecommendationId = recommendation._id;
+        }
+
+        assessmentResult.riasecScores = analysis.riasecScores;
+        assessmentResult.sectionScores = analysis.sectionScores;
+        assessmentResult.scoreDetails = analysis.scoreDetails;
+        assessmentResult.totalScore = analysis.totalScore;
+        assessmentResult.aiAnalysis = analysis.aiAnalysis;
+        assessmentResult.recommendation = recommendation._id;
+        assessmentResult.analysisStatus = 'SUCCEEDED';
+        assessmentResult.assessmentVersion = 'CURRENT';
+        await assessmentResult.save();
+
+        const updatedResult = await AssessmentResult.findOne({ _id: assessmentId, student: studentId })
+            .populate({
+                path: 'answers.question',
+                select: 'question description category riasecDimension questionType options.label options.value isRequired order',
+            })
+            .populate({
+                path: 'recommendation',
+                populate: [
+                    {
+                        path: 'recommendedFaculties.faculty',
+                        populate: { path: 'department', populate: { path: 'university' } },
+                    },
+                    {
+                        path: 'recommendedFaculties.offeringFaculties',
+                        populate: { path: 'department', populate: { path: 'university' } },
+                    },
+                    { path: 'selectedFaculty' },
+                    { path: 'selectedUniversity' },
+                ],
+            });
+        const responseResult = updatedResult || assessmentResult;
+        const resultWithQuestions = {
+            ...responseResult.toObject(),
+            assessmentQuestions: await getQuestionsForAttempt(responseResult),
+        };
+
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Assessment scores recalculated successfully.',
+            data: { assessmentResult: resultWithQuestions },
+        });
+    } catch (error) {
+        if (createdRecommendationId) {
+            await AIRecommendation.deleteOne({ _id: createdRecommendationId, student: req.user.id }).catch(() => {});
+        }
+        console.error('Reanalyze Assessment Error:', error);
+        return res.status(500).json({ isSuccess: false, message: 'Assessment scores could not be saved.' });
     }
 };
 

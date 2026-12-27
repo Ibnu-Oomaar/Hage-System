@@ -9,6 +9,7 @@ import {
     getAssessmentQuestions,
     getAssessmentResultById,
     getAssessmentResultBySlug,
+    reanalyzeAssessment,
     submitAssessmentAnswers,
 } from '../../controllers/user/assessmentResult.controller.js';
 
@@ -29,6 +30,7 @@ router.post('/', createAssessmentResult);
 router.patch('/:assessmentId/answers', submitAssessmentAnswers);
 
 router.patch('/:assessmentId/complete', completeAssessment);
+router.post('/:assessmentId/reanalyze', reanalyzeAssessment);
 
 router.get('/', getAllAssessmentResults);
 

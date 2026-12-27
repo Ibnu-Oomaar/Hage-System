@@ -26,6 +26,11 @@ export const submitAssessment = createApiThunk(
   // Blocks a second submission while the first is still being scored.
   { condition: (_, { getState }) => getState().assessment.submitStatus !== 'loading' },
 )
+export const reanalyzeAssessment = createApiThunk(
+  'assessment/reanalyze',
+  (id) => assessmentApi.reanalyze(id),
+  { condition: (_, { getState }) => getState().assessment.reanalysisStatus !== 'loading' },
+)
 
 const initialState = {
   items: [],
@@ -45,6 +50,8 @@ const initialState = {
   saveStatus: 'idle',
   submitStatus: 'idle',
   submitError: null,
+  reanalysisStatus: 'idle',
+  reanalysisError: null,
 }
 
 const assessmentSlice = createSlice({
@@ -75,6 +82,8 @@ const assessmentSlice = createSlice({
         state.currentError = null
         state.submitStatus = 'idle'
         state.submitError = null
+        state.reanalysisStatus = 'idle'
+        state.reanalysisError = null
       })
       .addCase(fetchAssessment.fulfilled, (state, action) => {
         if (state.currentRequestId !== action.meta.requestId) return
@@ -132,6 +141,18 @@ const assessmentSlice = createSlice({
       .addCase(deleteAssessment.fulfilled, (state, action) => {
         state.items = state.items.filter((item) => item._id !== action.meta.arg)
         state.pagination.total = Math.max(0, state.pagination.total - 1)
+      })
+      .addCase(reanalyzeAssessment.pending, (state) => {
+        state.reanalysisStatus = 'loading'
+        state.reanalysisError = null
+      })
+      .addCase(reanalyzeAssessment.fulfilled, (state, action) => {
+        state.reanalysisStatus = 'succeeded'
+        if (state.current?._id === action.meta.arg) state.current = action.payload
+      })
+      .addCase(reanalyzeAssessment.rejected, (state, action) => {
+        state.reanalysisStatus = 'failed'
+        state.reanalysisError = action.payload
       })
   },
 })

@@ -35,8 +35,9 @@ export default function AssessmentPage() {
 
   async function start() {
     try {
-      const assessment = await dispatch(startAssessment()).unwrap()
-      navigate(`/assessment/${assessment.assessmentSlug}/${assessment.assessmentResult.resultSlug}`)
+      const started = await dispatch(startAssessment()).unwrap()
+      if (!started.assessmentResult?._id) throw new Error('HAGE did not return the new assessment attempt. Please refresh and try again.')
+      navigate(`/assessment/${encodeURIComponent(started.assessmentResult._id)}`)
     } catch (error) {
       const skippedDuplicate = error?.name === 'ConditionError'
         || error?.message?.startsWith('Aborted due to condition callback')

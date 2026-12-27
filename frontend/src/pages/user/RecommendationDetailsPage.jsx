@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { FacultyCard } from '../../components/catalog/Cards.jsx'
 import FacultyActions from '../../components/catalog/FacultyActions.jsx'
 import { StatusBadge } from '../../components/common/Badge.jsx'
@@ -31,6 +31,8 @@ const BASED_ON = [
 export default function RecommendationDetailsPage() {
   useDocumentTitle('Recommendation')
   const { recommendationId } = useParams()
+  const [searchParams] = useSearchParams()
+  const facultyFilter = searchParams.get('faculty')
   const dispatch = useDispatch()
   const navigate = useNavigate()
   const { current, currentStatus, currentError } = useSelector((state) => state.recommendation)
@@ -89,7 +91,10 @@ export default function RecommendationDetailsPage() {
   }
   if (!ready) return <LoadingBlock />
 
-  const faculties = current.recommendedFaculties.filter((entry) => entry.faculty)
+  const allFaculties = current.recommendedFaculties.filter((entry) => entry.faculty)
+  const faculties = facultyFilter
+    ? allFaculties.filter((entry) => entry.faculty._id === facultyFilter)
+    : allFaculties
   const primary = faculties[0]
 
   return (
@@ -140,14 +145,27 @@ export default function RecommendationDetailsPage() {
       </Card>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Suggested faculties</h2>
-        {compareCount > 1 && (
+        <div>
+          <h2 className="text-xl font-semibold">
+            {facultyFilter && primary ? `Universities offering ${primary.faculty.name}` : 'Suggested faculties'}
+          </h2>
+          {facultyFilter && <p className="mt-1 text-sm text-muted">Explore the universities offering this faculty.</p>}
+        </div>
+        {facultyFilter && (
+          <Button to={`/recommendations/${recommendationId}`} size="sm" variant="secondary">View all faculties</Button>
+        )}
+        {!facultyFilter && compareCount > 1 && (
           <Link to="/compare" className="text-sm font-semibold text-primary hover:underline">
             Compare {compareCount} selected
           </Link>
         )}
       </div>
-      {faculties.length === 0 ? (
+      {facultyFilter && faculties.length === 0 ? (
+        <Card>
+          <p className="text-sm text-muted">This faculty is not part of this recommendation set.</p>
+          <Button className="mt-3" size="sm" variant="secondary" to={`/recommendations/${recommendationId}`}>View all faculties</Button>
+        </Card>
+      ) : faculties.length === 0 ? (
         <p className="text-sm text-muted">No suitable faculty is currently available in HAGE’s active Somaliland university records.</p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
@@ -181,7 +199,9 @@ export default function RecommendationDetailsPage() {
                         const chosen = current.selectedFaculty?._id === offer._id
                         return (
                           <li key={offer._id} className="rounded-xl border border-line p-3">
-                            <h3 className="font-semibold">{university.name}</h3>
+                            <h3 className="font-semibold">
+                              <Link className="hover:text-primary" to={`/universities/${university._id}`}>{university.name}</Link>
+                            </h3>
                             <p className="mt-1 text-sm text-muted">
                               {offer.department.name} · {university.location?.city}, {university.location?.country}
                             </p>
