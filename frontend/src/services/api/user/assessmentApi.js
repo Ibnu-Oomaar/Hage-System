@@ -38,5 +38,4 @@ export const assessmentApi = {
     const body = await send({ method: 'patch', url: `${BASE}/${id}/complete`, data: {}, timeout: AI_TIMEOUT })
     return body.data.assessmentResult
   },
-  remove: (id) => send({ method: 'delete', url: `${BASE}/${id}` }),
 }

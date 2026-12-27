@@ -8,15 +8,14 @@ import Button from '../../components/common/Button.jsx'
 import Card, { CardTitle } from '../../components/common/Card.jsx'
 import PageHeader from '../../components/common/PageHeader.jsx'
 import RichText from '../../components/common/RichText.jsx'
-import ConfirmDialog from '../../components/feedback/ConfirmDialog.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { ErrorState } from '../../components/feedback/States.jsx'
 import { useCareerPaths } from '../../hooks/useCareerPaths.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
 import {
-  deleteRecommendation,
   fetchRecommendation,
+  generateRecommendation,
   selectRecommendationUniversity,
   setRecommendationStatus,
 } from '../../redux/user/recommendationSlice.js'
@@ -36,8 +35,8 @@ export default function RecommendationDetailsPage() {
   const navigate = useNavigate()
   const { current, currentStatus, currentError } = useSelector((state) => state.recommendation)
   const selectionStatus = useSelector((state) => state.recommendation.selectionStatus)
+  const generationStatus = useSelector((state) => state.recommendation.generationStatus)
   const compareCount = useSelector((state) => state.comparison.selected.faculties.length)
-  const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState('')
   const ready = currentStatus === 'succeeded' && current?._id === recommendationId
   const unseen = ready && current.status === 'GENERATED'
@@ -74,14 +73,14 @@ export default function RecommendationDetailsPage() {
     setSaving('')
   }
 
-  async function remove() {
+  async function generateAnother() {
+    const assessmentResultId = current.assessmentResult?._id
+    if (!assessmentResultId) return
     try {
-      await dispatch(deleteRecommendation(recommendationId)).unwrap()
-      dispatch(notify('Recommendation deleted.'))
-      navigate('/recommendations', { replace: true })
+      const recommendation = await dispatch(generateRecommendation(assessmentResultId)).unwrap()
+      navigate(`/recommendations/${recommendation._id}`)
     } catch (error) {
       dispatch(notify(error.message, 'error'))
-      setConfirming(false)
     }
   }
 
@@ -92,17 +91,33 @@ export default function RecommendationDetailsPage() {
 
   const faculties = current.recommendedFaculties.filter((entry) => entry.faculty)
   const primary = faculties[0]
-  const universityOffers = primary?.offeringFaculties?.filter(
-    (faculty) => faculty?.department?.university,
-  ) || []
 
   return (
     <>
       <PageHeader
         title="Your recommendation"
         description={`Created ${formatDateTime(current.createdAt)}`}
-        actions={<StatusBadge status={current.status} />}
+        actions={(
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={current.status} />
+            {current.assessmentResult?._id && (
+              <Button variant="secondary" icon="spark" loading={generationStatus === 'loading'} onClick={generateAnother}>
+                Generate another set from this attempt
+              </Button>
+            )}
+          </div>
+        )}
       />
+
+      {current.assessmentResult && (
+        <p className="mb-4 text-sm text-muted">
+          Based on {current.assessmentResult.assessment?.title || 'assessment'} attempt {current.assessmentResult._id.slice(-6)},
+          {' started '}{formatDateTime(current.assessmentResult.createdAt)}.
+          {current.assessmentResult.assessment?.slug && current.assessmentResult.resultSlug && (
+            <> <Link className="font-medium text-primary hover:underline" to={`/assessment/${current.assessmentResult.assessment.slug}/${current.assessmentResult.resultSlug}`}>View this assessment result</Link>.</>
+          )}
+        </p>
+      )}
 
       <Card className="mb-6">
         <CardTitle>Why HAGE suggests these</CardTitle>
@@ -136,77 +151,65 @@ export default function RecommendationDetailsPage() {
         <p className="text-sm text-muted">No suitable faculty is currently available in HAGE’s active Somaliland university records.</p>
       ) : (
         <ul className="grid gap-4 md:grid-cols-2">
-          {faculties.map((entry) => (
-            <li key={entry.faculty._id} className="flex flex-col gap-2">
-              <p className="text-sm font-semibold text-primary">
-                {entry === primary ? 'Best overall faculty recommendation' : 'Other suitable faculty'}
-              </p>
-              <div className="grid flex-1">
-                <FacultyCard faculty={entry.faculty}>
-                  <FacultyActions facultyId={entry.faculty._id} />
-                </FacultyCard>
-              </div>
-              {entry.reason && <p className="px-1 text-sm leading-6 text-muted">{entry.reason}</p>}
-              {careers[entry.faculty._id]?.length > 0 && (
-                <p className="px-1 text-sm leading-6">
-                  <span className="text-muted">Career paths: </span>
-                  {careers[entry.faculty._id].map((path) => path.title).join(', ')}
+          {faculties.map((entry) => {
+            const universityOffers = entry.offeringFaculties?.filter(
+              (faculty) => faculty?.department?.university,
+            ) || []
+            return (
+              <li key={entry.faculty._id} className="flex flex-col gap-2">
+                <p className="text-sm font-semibold text-primary">
+                  {entry === primary ? 'Best overall faculty recommendation' : 'Other suitable faculty'}
                 </p>
-              )}
-            </li>
-          ))}
+                <div className="grid flex-1">
+                  <FacultyCard faculty={entry.faculty}>
+                    <FacultyActions facultyId={entry.faculty._id} />
+                  </FacultyCard>
+                </div>
+                {entry.reason && <p className="px-1 text-sm leading-6 text-muted">{entry.reason}</p>}
+                {careers[entry.faculty._id]?.length > 0 && (
+                  <p className="px-1 text-sm leading-6">
+                    <span className="text-muted">Career paths: </span>
+                    {careers[entry.faculty._id].map((path) => path.title).join(', ')}
+                  </p>
+                )}
+                {universityOffers.length > 0 && (
+                  <Card className="mt-3">
+                    <CardTitle>Choose a university offering {entry.faculty.name}</CardTitle>
+                    <ul className="mt-3 space-y-3">
+                      {universityOffers.map((offer) => {
+                        const university = offer.department.university
+                        const chosen = current.selectedFaculty?._id === offer._id
+                        return (
+                          <li key={offer._id} className="rounded-xl border border-line p-3">
+                            <h3 className="font-semibold">{university.name}</h3>
+                            <p className="mt-1 text-sm text-muted">
+                              {offer.department.name} · {university.location?.city}, {university.location?.country}
+                            </p>
+                            {university.website && (
+                              <a className="mt-2 inline-block text-sm font-semibold text-primary hover:underline" href={university.website} target="_blank" rel="noreferrer">
+                                University website
+                              </a>
+                            )}
+                            <Button
+                              className="mt-3"
+                              variant={chosen ? 'primary' : 'secondary'}
+                              icon={chosen ? 'check' : undefined}
+                              loading={saving === offer._id && selectionStatus === 'loading'}
+                              aria-pressed={chosen}
+                              onClick={() => chooseUniversity(offer._id)}
+                            >
+                              {chosen ? 'Selected university' : 'Choose this university'}
+                            </Button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </Card>
+                )}
+              </li>
+            )
+          })}
         </ul>
-      )}
-
-      {primary && (
-        <Card className="mt-6">
-          <CardTitle>Choose a university offering {primary.faculty.name}</CardTitle>
-          <p className="mb-4 text-sm leading-6 text-muted">
-            These Somaliland universities and faculty records come from HAGE. Compare their available details, then make your own final selection.
-          </p>
-          {universityOffers.length === 0 ? (
-            <p className="text-sm text-muted">No active Somaliland university offerings for this faculty are currently available in HAGE.</p>
-          ) : (
-            <ul className="grid gap-3 md:grid-cols-2">
-              {universityOffers.map((offer) => {
-                const university = offer.department.university
-                const chosen = current.selectedFaculty?._id === offer._id
-                return (
-                  <li key={offer._id} className="flex flex-col rounded-2xl border border-line bg-raised p-4">
-                    <h3 className="font-semibold">{university.name}</h3>
-                    <p className="mt-1 text-sm text-muted">
-                      {offer.department.name} · {university.location?.city}, {university.location?.country}
-                    </p>
-                    <p className="mt-3 text-sm leading-6">{offer.description}</p>
-                    {university.description && (
-                      <p className="mt-2 text-sm leading-6 text-muted">{university.description}</p>
-                    )}
-                    {university.website && (
-                      <a
-                        className="mt-3 w-fit text-sm font-semibold text-primary hover:underline"
-                        href={university.website}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        University website
-                      </a>
-                    )}
-                    <Button
-                      className="mt-auto pt-4"
-                      variant={chosen ? 'primary' : 'secondary'}
-                      icon={chosen ? 'check' : undefined}
-                      loading={saving === offer._id && selectionStatus === 'loading'}
-                      aria-pressed={chosen}
-                      onClick={() => chooseUniversity(offer._id)}
-                    >
-                      {chosen ? 'Selected university' : 'Choose this university'}
-                    </Button>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </Card>
       )}
 
       <Card className="mt-6 flex flex-wrap items-center justify-between gap-4">
@@ -230,23 +233,8 @@ export default function RecommendationDetailsPage() {
           >
             Not for me
           </Button>
-          <Button variant="danger" icon="trash" onClick={() => setConfirming(true)}>
-            Delete
-          </Button>
         </div>
       </Card>
-
-      {confirming && (
-        <ConfirmDialog
-          title="Delete this recommendation?"
-          confirmLabel="Delete recommendation"
-          destructive
-          onConfirm={remove}
-          onClose={() => setConfirming(false)}
-        >
-          It will be removed from your history. Your assessment results are kept.
-        </ConfirmDialog>
-      )}
     </>
   )
 }

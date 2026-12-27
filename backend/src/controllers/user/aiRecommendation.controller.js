@@ -1,9 +1,119 @@
 import mongoose from 'mongoose';
 
 import AIRecommendation from '../../schema/aiRecommendation.schema.js';
+import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
+import AssessmentResult from '../../schema/assessmentResult.schema.js';
 import Faculty from '../../schema/faculty.schema.js';
+import { analyzeAssessment } from '../../services/assessmentAnalysis.service.js';
+import { createAssessmentRecommendation } from '../../services/aiRecommendation.service.js';
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
+
+export const generateAIRecommendation = async (req, res) => {
+    try {
+        const studentId = req.user.id;
+        const { assessmentResultId } = req.params;
+
+        if (!isValidObjectId(assessmentResultId)) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Invalid assessment result ID.',
+            });
+        }
+
+        const assessmentResult = await AssessmentResult.findOne({
+            _id: assessmentResultId,
+            student: studentId,
+        });
+
+        if (!assessmentResult) {
+            return res.status(404).json({
+                isSuccess: false,
+                message: 'Assessment result not found.',
+            });
+        }
+
+        if (assessmentResult.status !== 'COMPLETED') {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'Complete this assessment before generating recommendations.',
+            });
+        }
+
+        if (!assessmentResult.answers?.length) {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'This assessment result does not contain answers for recommendations.',
+            });
+        }
+
+        const questions = await AssessmentQuestion.find({
+            _id: { $in: assessmentResult.answers.map((answer) => answer.question) },
+        });
+
+        if (questions.length === 0) {
+            return res.status(409).json({
+                isSuccess: false,
+                message: 'The questions for this assessment result are no longer available.',
+            });
+        }
+
+        let analysis;
+        try {
+            analysis = await analyzeAssessment({
+                answers: assessmentResult.answers,
+                questions,
+                riasecScores: assessmentResult.riasecScores?.toObject?.() || assessmentResult.riasecScores || {},
+                sectionScores: assessmentResult.sectionScores?.toObject?.() || assessmentResult.sectionScores || {},
+            });
+        } catch (error) {
+            console.error('Generate AI Recommendation Analysis Error:', error);
+            return res.status(502).json({
+                isSuccess: false,
+                message: 'AI recommendations are temporarily unavailable. Your assessment result has not been changed.',
+            });
+        }
+
+        const recommendation = await createAssessmentRecommendation({
+            studentId,
+            assessmentResultId: assessmentResult._id,
+            analysis,
+            riasecScores: assessmentResult.riasecScores?.toObject?.() || assessmentResult.riasecScores || {},
+        });
+
+        const savedRecommendation = await AIRecommendation.findOne({
+            _id: recommendation._id,
+            student: studentId,
+        })
+            .populate({
+                path: 'recommendedFaculties.faculty',
+                populate: { path: 'department', populate: { path: 'university' } },
+            })
+            .populate({
+                path: 'recommendedFaculties.offeringFaculties',
+                populate: { path: 'department', populate: { path: 'university' } },
+            })
+            .populate('selectedFaculty')
+            .populate('selectedUniversity')
+            .populate({
+                path: 'assessmentResult',
+                select: 'assessment resultSlug createdAt completedAt',
+                populate: { path: 'assessment', select: 'title slug' },
+            });
+
+        return res.status(201).json({
+            isSuccess: true,
+            message: 'AI recommendations generated successfully.',
+            data: { recommendation: savedRecommendation },
+        });
+    } catch (error) {
+        console.error('Generate AI Recommendation Error:', error);
+        return res.status(500).json({
+            isSuccess: false,
+            message: 'Internal server error.',
+        });
+    }
+};
 
 // ==========================================
 // 1. GET ALL STUDENT RECOMMENDATIONS
@@ -34,19 +144,18 @@ export const selectRecommendationUniversity = async (req, res) => {
             });
         }
 
-        const primaryRecommendation = recommendation.recommendedFaculties[0];
-        const isOffered = primaryRecommendation?.offeringFaculties?.some(
-            (id) => id.toString() === facultyId
+        const facultyRecommendation = recommendation.recommendedFaculties.find((entry) =>
+            entry.offeringFaculties?.some((id) => id.toString() === facultyId)
         );
 
-        if (!isOffered) {
+        if (!facultyRecommendation) {
             return res.status(400).json({
                 isSuccess: false,
-                message: 'Choose a university offering the top recommended faculty.',
+                message: 'Choose an active university offering for one of the recommended faculties.',
             });
         }
 
-        if (!primaryRecommendation.faculty || !isValidObjectId(primaryRecommendation.faculty)) {
+        if (!facultyRecommendation.faculty || !isValidObjectId(facultyRecommendation.faculty)) {
             return res.status(409).json({
                 isSuccess: false,
                 message: 'The recommended faculty is no longer available.',
@@ -71,7 +180,7 @@ export const selectRecommendationUniversity = async (req, res) => {
         }
 
         const topFaculty = await Faculty.findOne({
-            _id: primaryRecommendation.faculty,
+            _id: facultyRecommendation.faculty,
             status: 'ACTIVE',
         }).select('name');
 
@@ -102,7 +211,12 @@ export const selectRecommendationUniversity = async (req, res) => {
                 path: 'selectedFaculty',
                 populate: { path: 'department', populate: { path: 'university' } },
             })
-            .populate('selectedUniversity');
+            .populate('selectedUniversity')
+            .populate({
+                path: 'assessmentResult',
+                select: 'assessment resultSlug createdAt completedAt',
+                populate: { path: 'assessment', select: 'title slug' },
+            });
 
         return res.status(200).json({
             isSuccess: true,
@@ -195,7 +309,11 @@ export const getAllAIRecommendations = async (req, res) => {
                 })
                 .populate('selectedFaculty')
                 .populate('selectedUniversity')
-                .populate('assessmentResult')
+                .populate({
+                    path: 'assessmentResult',
+                    select: 'assessment resultSlug createdAt completedAt',
+                    populate: { path: 'assessment', select: 'title slug' },
+                })
                 .sort({ createdAt: -1 })
                 .skip(skip)
                 .limit(limitNumber),
@@ -271,7 +389,11 @@ export const getAIRecommendationById = async (req, res) => {
                 populate: { path: 'department', populate: { path: 'university' } },
             })
             .populate('selectedUniversity')
-            .populate('assessmentResult');
+            .populate({
+                path: 'assessmentResult',
+                select: 'assessment resultSlug createdAt completedAt',
+                populate: { path: 'assessment', select: 'title slug' },
+            });
 
         if (!recommendation) {
             return res.status(404).json({
@@ -356,56 +478,6 @@ export const updateAIRecommendationStatus = async (req, res) => {
         });
     } catch (error) {
         console.error('Update AI Recommendation Status Error:', error);
-
-        return res.status(500).json({
-            isSuccess: false,
-            message: 'Internal server error.',
-        });
-    }
-};
-
-
-// ==========================================
-// 5. DELETE AI RECOMMENDATION
-// ==========================================
-
-export const deleteAIRecommendation = async (req, res) => {
-    try {
-        const studentId = req.user.id;
-        const { recommendationId } = req.params;
-
-        // VALIDATE ID
-        if (!isValidObjectId(recommendationId)) {
-            return res.status(400).json({
-                isSuccess: false,
-                message: 'Invalid recommendation ID.',
-            });
-        }
-
-        // FIND STUDENT RECOMMENDATION
-        const recommendation = await AIRecommendation.findOne({
-            _id: recommendationId,
-            student: studentId,
-        });
-
-        if (!recommendation) {
-            return res.status(404).json({
-                isSuccess: false,
-                message: 'AI recommendation not found.',
-            });
-        }
-
-        await AIRecommendation.deleteOne({
-            _id: recommendationId,
-            student: studentId,
-        });
-
-        return res.status(200).json({
-            isSuccess: true,
-            message: 'AI recommendation deleted successfully.',
-        });
-    } catch (error) {
-        console.error('Delete AI Recommendation Error:', error);
 
         return res.status(500).json({
             isSuccess: false,

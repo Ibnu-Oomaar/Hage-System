@@ -3,7 +3,6 @@ import express from 'express';
 import {
     completeAssessment,
     createAssessmentResult,
-    deleteAssessmentResult,
     getAssessmentAvailability,
     getAllAssessmentResults,
     getAssessmentQuestions,
@@ -36,7 +35,5 @@ router.get('/by-assessment/:slug/:resultSlug', getAssessmentResultBySlug);
 router.get('/by-assessment/:slug', getAssessmentResultBySlug);
 
 router.get('/:assessmentId', getAssessmentResultById);
-
-router.delete('/:assessmentId', deleteAssessmentResult);
 
 export default router;

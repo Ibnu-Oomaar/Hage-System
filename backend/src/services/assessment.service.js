@@ -59,6 +59,15 @@ export async function createAssessmentResultSlug(assessmentSlug) {
     throw new Error('Could not create a unique assessment result URL.');
 }
 
+export async function createAssessmentAttempt({ studentId, assessment }) {
+    return AssessmentResult.create({
+        assessment: assessment._id,
+        student: studentId,
+        resultSlug: await createAssessmentResultSlug(assessment.slug),
+        status: 'IN_PROGRESS',
+    });
+}
+
 export async function ensureAssessmentResultSlug(result, assessment = result?.assessment) {
     if (result?.resultSlug) return result.resultSlug;
     const assessmentSlug = assessment?.slug;

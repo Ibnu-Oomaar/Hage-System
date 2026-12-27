@@ -1,7 +1,7 @@
 import express from 'express';
 
 import {
-    deleteAIRecommendation,
+    generateAIRecommendation,
     getAIRecommendationById,
     getAllAIRecommendations,
     selectRecommendationUniversity,
@@ -18,12 +18,12 @@ router.use(userAuthMiddleware);
 // AI RECOMMENDATION ROUTES
 router.get('/', getAllAIRecommendations);
 
+router.post('/from-assessment/:assessmentResultId', generateAIRecommendation);
+
 router.patch('/:recommendationId/selection', selectRecommendationUniversity);
 
 router.get('/:recommendationId', getAIRecommendationById);
 
 router.patch('/:recommendationId/status', updateAIRecommendationStatus);
-
-router.delete('/:recommendationId', deleteAIRecommendation);
 
 export default router;

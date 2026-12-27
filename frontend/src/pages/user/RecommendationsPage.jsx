@@ -51,16 +51,22 @@ export default function RecommendationsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="font-semibold">
                       <Link to={`/recommendations/${item._id}`} className="after:absolute after:inset-0">
-                        Recommendation from {formatDateTime(item.createdAt)}
+                        Recommendation set {item._id.slice(-6)} · {formatDateTime(item.createdAt)}
                       </Link>
                     </h2>
                     <StatusBadge status={item.status} />
                   </div>
+                  {item.assessmentResult && (
+                    <p className="mt-1 text-xs text-muted">
+                      Based on {item.assessmentResult.assessment?.title || 'assessment'} attempt {item.assessmentResult._id?.slice(-6)}
+                      {' · started '}{formatDateTime(item.assessmentResult.createdAt)}
+                    </p>
+                  )}
                   {item.recommendedFaculties.length === 0 ? (
                     <p className="mt-2 text-sm text-muted">No suitable faculty was found in the active HAGE database.</p>
                   ) : (
                     <ul className="mt-3 space-y-1.5 text-sm">
-                      {item.recommendedFaculties.slice(0, 3).map((entry, index) => (
+                      {item.recommendedFaculties.map((entry, index) => (
                         <li key={entry.faculty?._id || index} className="flex justify-between gap-3">
                           <span className="min-w-0 truncate">{entry.faculty?.name || 'Faculty no longer available'}</span>
                           {typeof entry.matchPercentage === 'number' && (

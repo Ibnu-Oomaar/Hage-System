@@ -10,6 +10,7 @@ import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { EmptyState, ErrorState } from '../../components/feedback/States.jsx'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { fetchAssessment, fetchQuestions, startAssessment } from '../../redux/user/assessmentSlice.js'
+import { generateRecommendation } from '../../redux/user/recommendationSlice.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
 import { formatDateTime, humanize } from '../../utils/format.js'
 
@@ -27,7 +28,7 @@ const LEGACY_SCORE_FIELDS = [
   ['CAREER_PREFERENCE', 'Career preference'],
 ]
 
-function Results({ assessment }) {
+function Results({ assessment, onStartAnother, onGenerateRecommendations, generationStatus }) {
   const recommendation = assessment.recommendation
   const recommendedFaculties = recommendation?.recommendedFaculties || []
   const isCurrentAssessment = assessment.assessmentVersion === 'CURRENT'
@@ -38,7 +39,15 @@ function Results({ assessment }) {
       <PageHeader
         title="Your assessment results"
         description={`Completed ${formatDateTime(assessment.completedAt)}`}
-        actions={recommendation && <Button to={`/recommendations/${recommendation._id}`} icon="spark">Explore universities</Button>}
+        actions={(
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" icon="plus" onClick={onStartAnother}>Start another attempt</Button>
+            <Button icon="spark" loading={generationStatus === 'loading'} onClick={onGenerateRecommendations}>
+              Generate another recommendation set
+            </Button>
+            {recommendation && <Button to={`/recommendations/${recommendation._id}`} variant="secondary">View original recommendations</Button>}
+          </div>
+        )}
       />
 
       <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
@@ -170,7 +179,28 @@ export default function AssessmentDetailsPage() {
   const { current, currentAssessment, currentRouteKey, currentStatus, currentError, questions, questionsStatus, questionsError, startStatus } = useSelector(
     (state) => state.assessment,
   )
+  const generationStatus = useSelector((state) => state.recommendation.generationStatus)
   const unfinished = current?.status === 'IN_PROGRESS'
+
+  async function startAnother() {
+    try {
+      const started = await dispatch(startAssessment()).unwrap()
+      navigate(`/assessment/${started.assessmentSlug}/${started.assessmentResult.resultSlug}`)
+    } catch (error) {
+      const skippedDuplicate = error?.name === 'ConditionError'
+        || error?.message?.startsWith('Aborted due to condition callback')
+      if (!skippedDuplicate && error?.message) dispatch(notify(error.message, 'error'))
+    }
+  }
+
+  async function generateRecommendations() {
+    try {
+      const recommendation = await dispatch(generateRecommendation(current._id)).unwrap()
+      navigate(`/recommendations/${recommendation._id}`)
+    } catch (error) {
+      if (error?.message) dispatch(notify(error.message, 'error'))
+    }
+  }
 
   const load = useCallback(() => {
     dispatch(fetchAssessment({ slug, resultSlug }))
@@ -194,15 +224,6 @@ export default function AssessmentDetailsPage() {
   }
   if (currentStatus !== 'succeeded' || currentRouteKey !== `${slug}/${resultSlug || ''}`) return <LoadingBlock />
   if (!current && currentAssessment) {
-    async function start() {
-      try {
-        const started = await dispatch(startAssessment()).unwrap()
-        navigate(`/assessment/${started.assessmentSlug}/${started.assessmentResult.resultSlug}`)
-      } catch (error) {
-        if (error?.message) dispatch(notify(error.message, 'error'))
-      }
-    }
-
     return (
       <>
         <PageHeader title={currentAssessment.title} description="Explore your interests, strengths, values, and preferences." />
@@ -211,13 +232,22 @@ export default function AssessmentDetailsPage() {
           <p className="mb-4 text-sm leading-6 text-muted">
             Your answers will be saved to your assessment history and used to prepare your personalized analysis.
           </p>
-          <Button loading={startStatus === 'loading'} onClick={start}>Start assessment</Button>
+          <Button loading={startStatus === 'loading'} onClick={startAnother}>Start assessment</Button>
         </Card>
       </>
     )
   }
   if (!current) return <ErrorState error="Assessment result not found." actions={<Button to="/assessment">All assessments</Button>} />
-  if (!unfinished) return <Results assessment={current} />
+  if (!unfinished) {
+    return (
+      <Results
+        assessment={current}
+        onStartAnother={startAnother}
+        onGenerateRecommendations={generateRecommendations}
+        generationStatus={generationStatus}
+      />
+    )
+  }
 
   if (questionsStatus === 'failed') {
     return <ErrorState error={questionsError} onRetry={() => dispatch(fetchQuestions())} />

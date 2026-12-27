@@ -132,10 +132,9 @@ function parseAnalysis(responseText, facultyGroups) {
         recommendations.push({
             faculty: faculty.offerings[0].faculty,
             reason: entry.reason.trim().slice(0, 2000),
-            offeringFaculties: recommendations.length === 0 ? faculty.offeringIds : [],
+            offeringFaculties: faculty.offeringIds,
         });
 
-        if (recommendations.length === 5) break;
     }
 
     return {
@@ -198,7 +197,7 @@ Return ONLY one JSON object with:
   ]
 }
 
-Recommend up to five distinct faculties only when supported by the complete assessment. Every facultyId must exactly equal a top-level facultyId value in the supplied database. If none are suitable or the database is empty, use an empty facultyRecommendations array. Do not invent any faculties or programs. Do not recommend a university; the student chooses from the verified offerings after the faculty recommendation.
+Recommend every distinct faculty supported by the complete assessment, including suitable options across multiple fields. Do not limit the number of suitable faculties. Every facultyId must exactly equal a top-level facultyId value in the supplied database. If none are suitable or the database is empty, use an empty facultyRecommendations array. Do not invent any faculties or programs. Do not recommend a university; the student chooses from the verified offerings after the faculty recommendation.
 `;
 
     const aiResponse = await genAI.models.generateContent({

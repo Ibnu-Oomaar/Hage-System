@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { StatusBadge } from '../../components/common/Badge.jsx'
@@ -6,14 +6,13 @@ import Button from '../../components/common/Button.jsx'
 import Card from '../../components/common/Card.jsx'
 import PageHeader from '../../components/common/PageHeader.jsx'
 import Pagination from '../../components/common/Pagination.jsx'
-import ConfirmDialog from '../../components/feedback/ConfirmDialog.jsx'
 import { LoadingBlock } from '../../components/feedback/Spinner.jsx'
 import { EmptyState, ErrorState } from '../../components/feedback/States.jsx'
 import { FilterSelect } from '../../components/forms/Fields.jsx'
 import { ASSESSMENT_STATUSES, PAGE_SIZE } from '../../constants/options.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
-import { deleteAssessment, fetchAssessments, startAssessment } from '../../redux/user/assessmentSlice.js'
+import { fetchAssessments, startAssessment } from '../../redux/user/assessmentSlice.js'
 import { formatDateTime, plural } from '../../utils/format.js'
 
 export default function AssessmentPage() {
@@ -22,7 +21,6 @@ export default function AssessmentPage() {
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   const { items, pagination, listStatus, listError, startStatus } = useSelector((state) => state.assessment)
-  const [toDelete, setToDelete] = useState(null)
   const page = Number(params.get('page')) || 1
   const status = params.get('status') || ''
 
@@ -37,19 +35,10 @@ export default function AssessmentPage() {
       const assessment = await dispatch(startAssessment()).unwrap()
       navigate(`/assessment/${assessment.assessmentSlug}/${assessment.assessmentResult.resultSlug}`)
     } catch (error) {
-      if (error?.message) dispatch(notify(error.message, 'error'))
+      const skippedDuplicate = error?.name === 'ConditionError'
+        || error?.message?.startsWith('Aborted due to condition callback')
+      if (!skippedDuplicate && error?.message) dispatch(notify(error.message, 'error'))
     }
-  }
-
-  async function confirmDelete() {
-    try {
-      await dispatch(deleteAssessment(toDelete._id)).unwrap()
-      dispatch(notify('Assessment deleted.'))
-      load()
-    } catch (error) {
-      dispatch(notify(error.message, 'error'))
-    }
-    setToDelete(null)
   }
 
   return (
@@ -95,29 +84,24 @@ export default function AssessmentPage() {
                 <li key={item._id}>
                   <Card className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="font-semibold">Started {formatDateTime(item.createdAt)}</p>
+                      <p className="font-semibold">
+                        Attempt {item._id.slice(-6)} · started {formatDateTime(item.createdAt)}
+                      </p>
                       <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
                         <StatusBadge status={item.status} />
                         {plural(item.answers?.length || 0, 'answer')}
-                        {done && ` saved, score ${item.totalScore}`}
+                        {done && ` saved, score ${item.totalScore} · completed ${formatDateTime(item.completedAt)}`}
                       </p>
                     </div>
-                    <div className="flex gap-2">
-                      <Button
-                        to={item.assessmentSlug
-                          ? `/assessment/${item.assessmentSlug}${item.resultSlug ? `/${item.resultSlug}` : ''}`
-                          : '/assessment'}
-                        variant={done ? 'secondary' : 'primary'}
-                        size="sm"
-                      >
-                        {done ? 'View results' : 'Continue'}
-                      </Button>
-                      {!done && (
-                        <Button variant="danger" size="sm" icon="trash" onClick={() => setToDelete(item)}>
-                          Delete
-                        </Button>
-                      )}
-                    </div>
+                    <Button
+                      to={item.assessmentSlug
+                        ? `/assessment/${item.assessmentSlug}${item.resultSlug ? `/${item.resultSlug}` : ''}`
+                        : '/assessment'}
+                      variant={done ? 'secondary' : 'primary'}
+                      size="sm"
+                    >
+                      {done ? 'View results' : 'Continue'}
+                    </Button>
                   </Card>
                 </li>
               )
@@ -131,17 +115,6 @@ export default function AssessmentPage() {
         </>
       )}
 
-      {toDelete && (
-        <ConfirmDialog
-          title="Delete this assessment?"
-          confirmLabel="Delete assessment"
-          destructive
-          onConfirm={confirmDelete}
-          onClose={() => setToDelete(null)}
-        >
-          The answers you saved for the assessment started {formatDateTime(toDelete.createdAt)} will be lost.
-        </ConfirmDialog>
-      )}
     </>
   )
 }

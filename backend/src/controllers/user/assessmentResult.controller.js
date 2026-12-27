@@ -5,7 +5,9 @@ import Assessment from '../../schema/assessment.schema.js';
 import AssessmentResult from '../../schema/assessmentResult.schema.js';
 import AssessmentQuestion from '../../schema/assessmentQuestion.schema.js';
 import { analyzeAssessment } from '../../services/assessmentAnalysis.service.js';
+import { createAssessmentRecommendation } from '../../services/aiRecommendation.service.js';
 import {
+    createAssessmentAttempt,
     createAssessmentResultSlug,
     ensureAssessmentResultSlug,
     ensureCurrentAssessment,
@@ -126,12 +128,7 @@ export const createAssessmentResult = async (req, res) => {
             });
         }
 
-        const assessmentResult = await AssessmentResult.create({
-            assessment: assessment._id,
-            student: studentId,
-            resultSlug: await createAssessmentResultSlug(assessment.slug),
-            status: 'IN_PROGRESS',
-        });
+        const assessmentResult = await createAssessmentAttempt({ studentId, assessment });
 
         return res.status(201).json({
             isSuccess: true,
@@ -573,39 +570,11 @@ export const completeAssessment = async (req, res) => {
             });
         }
 
-        const facultyById = new Map(
-            analysis.faculties.map((faculty) => [faculty.facultyId, faculty])
-        );
-        const selectedFacultyNames = analysis.recommendedFaculties.map(
-            (entry) => facultyById.get(entry.faculty.toString())?.name
-        ).filter(Boolean);
-        const answerText = (category) => analysis.answersWithQuestions
-            .filter((answer) => answer.section === category)
-            .flatMap((answer) => [...answer.selectedAnswers, answer.writtenAnswer])
-            .filter(Boolean)
-            .map((value) => value.slice(0, 500))
-            .filter((value, index, values) => values.indexOf(value) === index)
-            .slice(0, 40);
-
-        const recommendation = await AIRecommendation.create({
-            student: studentId,
-            assessmentResult: assessmentResult._id,
-            recommendedFaculties: analysis.recommendedFaculties,
-            aiExplanation: selectedFacultyNames.length
-                ? analysis.recommendedFaculties.map((entry) => {
-                    const faculty = facultyById.get(entry.faculty.toString());
-                    return `${faculty?.name || 'Recommended faculty'}: ${entry.reason}`;
-                }).join('\n\n').slice(0, 5000)
-                : 'No suitable faculty is currently available in HAGE’s active Somaliland university records. Your assessment analysis is still available above.',
-            basedOn: {
-                interests: answerText('RIASEC'),
-                academicStrengths: answerText('ACADEMIC_STRENGTH'),
-                personalValues: answerText('PERSONAL_VALUES'),
-                preferences: answerText('PREFERENCES'),
-                riasecScores,
-            },
-            model: analysis.model,
-            status: 'GENERATED',
+        const recommendation = await createAssessmentRecommendation({
+            studentId,
+            assessmentResultId: assessmentResult._id,
+            analysis,
+            riasecScores,
         });
 
         assessmentResult.riasecScores = riasecScores;
@@ -881,64 +850,6 @@ export const getAssessmentResultBySlug = async (req, res) => {
         });
     } catch (error) {
         console.error('Get Assessment Result By Slug Error:', error);
-
-        return res.status(500).json({
-            isSuccess: false,
-            message: 'Internal server error.',
-        });
-    }
-};
-
-
-// ==========================================
-// 6. DELETE ASSESSMENT RESULT
-// ==========================================
-
-export const deleteAssessmentResult = async (req, res) => {
-    try {
-        const studentId = req.user.id;
-        const { assessmentId } = req.params;
-
-        // VALIDATE ID
-        if (!isValidObjectId(assessmentId)) {
-            return res.status(400).json({
-                isSuccess: false,
-                message: 'Invalid assessment ID.',
-            });
-        }
-
-        // FIND STUDENT ASSESSMENT
-        const assessmentResult = await AssessmentResult.findOne({
-            _id: assessmentId,
-            student: studentId,
-        });
-
-        if (!assessmentResult) {
-            return res.status(404).json({
-                isSuccess: false,
-                message: 'Assessment result not found.',
-            });
-        }
-
-        // PROTECT COMPLETED RESULTS
-        if (assessmentResult.status === 'COMPLETED') {
-            return res.status(400).json({
-                isSuccess: false,
-                message: 'Completed assessment results cannot be deleted.',
-            });
-        }
-
-        await AssessmentResult.deleteOne({
-            _id: assessmentId,
-            student: studentId,
-        });
-
-        return res.status(200).json({
-            isSuccess: true,
-            message: 'Assessment result deleted successfully.',
-        });
-    } catch (error) {
-        console.error('Delete Assessment Result Error:', error);
 
         return res.status(500).json({
             isSuccess: false,

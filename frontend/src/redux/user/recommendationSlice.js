@@ -4,6 +4,10 @@ import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 
 export const fetchRecommendations = createApiThunk('recommendation/list', (params) => recommendationApi.list(params))
 export const fetchRecommendation = createApiThunk('recommendation/get', (id) => recommendationApi.get(id))
+export const generateRecommendation = createApiThunk(
+  'recommendation/generate',
+  (assessmentResultId) => recommendationApi.createFromAssessment(assessmentResultId),
+)
 export const selectRecommendationUniversity = createApiThunk(
   'recommendation/selectUniversity',
   ({ id, facultyId }) => recommendationApi.selectUniversity(id, facultyId),
@@ -11,7 +15,6 @@ export const selectRecommendationUniversity = createApiThunk(
 export const setRecommendationStatus = createApiThunk('recommendation/status', ({ id, status }) =>
   recommendationApi.setStatus(id, status),
 )
-export const deleteRecommendation = createApiThunk('recommendation/delete', (id) => recommendationApi.remove(id))
 
 const initialState = {
   items: [],
@@ -22,6 +25,7 @@ const initialState = {
   currentStatus: 'idle',
   currentError: null,
   selectionStatus: 'idle',
+  generationStatus: 'idle',
 }
 
 const recommendationSlice = createSlice({
@@ -56,6 +60,19 @@ const recommendationSlice = createSlice({
         state.currentStatus = 'failed'
         state.currentError = action.payload
       })
+      .addCase(generateRecommendation.pending, (state) => {
+        state.generationStatus = 'loading'
+      })
+      .addCase(generateRecommendation.fulfilled, (state, action) => {
+        state.generationStatus = 'succeeded'
+        state.current = action.payload
+        state.currentStatus = 'succeeded'
+        state.items = [action.payload, ...state.items.filter((item) => item._id !== action.payload._id)]
+        state.pagination.total += 1
+      })
+      .addCase(generateRecommendation.rejected, (state) => {
+        state.generationStatus = 'failed'
+      })
       .addCase(selectRecommendationUniversity.pending, (state) => {
         state.selectionStatus = 'loading'
       })
@@ -73,9 +90,6 @@ const recommendationSlice = createSlice({
         if (state.current?._id === action.meta.arg.id) state.current.status = action.payload.status
         const item = state.items.find((entry) => entry._id === action.meta.arg.id)
         if (item) item.status = action.payload.status
-      })
-      .addCase(deleteRecommendation.fulfilled, (state, action) => {
-        state.items = state.items.filter((item) => item._id !== action.meta.arg)
       })
   },
 })
