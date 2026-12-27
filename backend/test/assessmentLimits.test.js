@@ -4,12 +4,14 @@ import assert from 'node:assert/strict';
 process.env.GEMINI_API_KEY ||= 'assessment-limits-test-key';
 
 const mongoose = (await import('mongoose')).default;
+const Assessment = (await import('../src/schema/assessment.schema.js')).default;
 const AssessmentResult = (await import('../src/schema/assessmentResult.schema.js')).default;
 const AssessmentQuestion = (await import('../src/schema/assessmentQuestion.schema.js')).default;
 const AIRecommendation = (await import('../src/schema/aiRecommendation.schema.js')).default;
 const Faculty = (await import('../src/schema/faculty.schema.js')).default;
 const genAI = (await import('../src/config/gemini.config.js')).default;
 const { createAssessmentAttempt, deleteStudentAssessmentAttempt } = await import('../src/services/assessment.service.js');
+const { createAssessmentResult } = await import('../src/controllers/user/assessmentResult.controller.js');
 const { analyzeAssessment } = await import('../src/services/assessmentAnalysis.service.js');
 const { generateAIRecommendation } = await import('../src/controllers/user/aiRecommendation.controller.js');
 
@@ -36,6 +38,7 @@ function queryResult(value) {
         populate() { return query; },
         session() { return query; },
         lean() { return query; },
+        sort() { return query; },
         then(resolve, reject) { return Promise.resolve(value).then(resolve, reject); },
     };
     return query;
@@ -81,6 +84,84 @@ test('the same student can start multiple independent attempts of the same asses
     } finally {
         AssessmentResult.exists = original.exists;
         AssessmentResult.create = original.create;
+    }
+});
+
+test('starting another attempt creates a new result even when an older draft exists, while ordinary start resumes it', async () => {
+    const originals = {
+        assessmentFindOne: Assessment.findOne,
+        assessmentFind: Assessment.find,
+        resultExists: AssessmentResult.exists,
+        resultCreate: AssessmentResult.create,
+        resultFindOne: AssessmentResult.findOne,
+        resultUpdateMany: AssessmentResult.updateMany,
+        questionFind: AssessmentQuestion.find,
+        questionUpdateMany: AssessmentQuestion.updateMany,
+    };
+    const studentId = new mongoose.Types.ObjectId();
+    const assessment = {
+        _id: new mongoose.Types.ObjectId(),
+        slug: 'student-assessment',
+        publicationStatus: 'PUBLISHED',
+        accessStatus: 'OPEN',
+    };
+    const activeQuestions = [
+        { _id: new mongoose.Types.ObjectId(), category: 'RIASEC', questionType: 'TEXT', options: [] },
+        { _id: new mongoose.Types.ObjectId(), category: 'ACADEMIC_STRENGTH', questionType: 'TEXT', options: [] },
+        { _id: new mongoose.Types.ObjectId(), category: 'PERSONAL_VALUES', questionType: 'TEXT', options: [] },
+        { _id: new mongoose.Types.ObjectId(), category: 'PREFERENCES', questionType: 'TEXT', options: [] },
+    ];
+    const existingDraft = {
+        _id: new mongoose.Types.ObjectId(),
+        student: studentId,
+        assessment: assessment._id,
+        status: 'IN_PROGRESS',
+    };
+    const created = [];
+    Assessment.findOne = async () => assessment;
+    Assessment.find = () => queryResult([]);
+    AssessmentResult.updateMany = async () => ({ modifiedCount: 0 });
+    AssessmentQuestion.updateMany = async () => ({ modifiedCount: 0 });
+    AssessmentQuestion.find = () => queryResult(activeQuestions);
+    AssessmentResult.findOne = () => queryResult(existingDraft);
+    AssessmentResult.exists = async () => false;
+    AssessmentResult.create = async (document) => {
+        const result = { ...document, _id: new mongoose.Types.ObjectId() };
+        created.push(result);
+        return result;
+    };
+
+    try {
+        const firstResponse = responseRecorder();
+        await createAssessmentResult({ user: { id: studentId }, body: { forceNew: true } }, firstResponse);
+        const secondResponse = responseRecorder();
+        await createAssessmentResult({ user: { id: studentId }, body: { forceNew: true } }, secondResponse);
+
+        assert.equal(firstResponse.statusCode, 201);
+        assert.equal(secondResponse.statusCode, 201);
+        assert.equal(created.length, 2);
+        assert.notEqual(
+            firstResponse.body.data.assessmentResult._id.toString(),
+            secondResponse.body.data.assessmentResult._id.toString(),
+        );
+        assert.equal(firstResponse.body.data.assessmentResult.student.toString(), studentId.toString());
+        assert.equal(secondResponse.body.data.assessmentResult.student.toString(), studentId.toString());
+
+        const resumeResponse = responseRecorder();
+        await createAssessmentResult({ user: { id: studentId }, body: {} }, resumeResponse);
+        assert.equal(resumeResponse.statusCode, 200);
+        assert.equal(resumeResponse.body.data.resumed, true);
+        assert.equal(resumeResponse.body.data.assessmentResult._id.toString(), existingDraft._id.toString());
+        assert.equal(created.length, 2);
+    } finally {
+        Assessment.findOne = originals.assessmentFindOne;
+        Assessment.find = originals.assessmentFind;
+        AssessmentResult.exists = originals.resultExists;
+        AssessmentResult.create = originals.resultCreate;
+        AssessmentResult.findOne = originals.resultFindOne;
+        AssessmentResult.updateMany = originals.resultUpdateMany;
+        AssessmentQuestion.find = originals.questionFind;
+        AssessmentQuestion.updateMany = originals.questionUpdateMany;
     }
 });
 
@@ -333,5 +414,112 @@ test('students can generate preserved recommendation sets from their own complet
         AIRecommendation.create = original.recommendationCreate;
         AIRecommendation.findOne = original.recommendationFindOne;
         genAI.models.generateContent = original.generateContent;
+    }
+});
+
+test('different completed attempts keep their own answer-specific recommendation records', async () => {
+    const originals = {
+        resultFindOne: AssessmentResult.findOne,
+        questionFind: AssessmentQuestion.find,
+        facultyFind: Faculty.find,
+        recommendationCreate: AIRecommendation.create,
+        recommendationFindOne: AIRecommendation.findOne,
+        generateContent: genAI.models.generateContent,
+    };
+    const studentId = new mongoose.Types.ObjectId();
+    const assessmentId = new mongoose.Types.ObjectId();
+    const question = {
+        _id: new mongoose.Types.ObjectId(),
+        assessment: assessmentId,
+        category: 'RIASEC',
+        questionType: 'TEXT',
+        question: 'What fields interest you?',
+        options: [],
+    };
+    const attemptAnswers = [
+        'I enjoy construction, building design, and planning infrastructure.',
+        'I enjoy coding software, programming, and solving technical problems.',
+    ];
+    const attempts = attemptAnswers.map((textAnswer) => ({
+        _id: new mongoose.Types.ObjectId(),
+        assessment: assessmentId,
+        student: studentId,
+        status: 'COMPLETED',
+        answers: [{ question: question._id, selectedOptions: [], textAnswer }],
+        riasecScores: {},
+        sectionScores: {},
+    }));
+    const facultyIds = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+    const faculties = facultyIds.map((id, index) => ({
+        _id: id,
+        name: index === 0 ? 'Faculty of Civil Engineering' : 'Faculty of Software Engineering',
+        description: `Faculty for attempt ${index + 1}`,
+        department: {
+            name: `Department ${index + 1}`,
+            university: { name: `University ${index + 1}`, location: { country: 'Somaliland' } },
+        },
+    }));
+    const recommendations = [];
+    let generation = 0;
+
+    AssessmentResult.findOne = (filter) => queryResult(attempts.find((attempt) =>
+        attempt._id.toString() === filter._id.toString() && attempt.student.toString() === filter.student.toString()
+    ) || null);
+    AssessmentQuestion.find = async () => [question];
+    Faculty.find = () => queryResult(faculties);
+    AIRecommendation.create = async (document) => {
+        const recommendation = { ...document, _id: new mongoose.Types.ObjectId() };
+        recommendations.push(recommendation);
+        return recommendation;
+    };
+    AIRecommendation.findOne = (filter) => queryResult(recommendations.find((recommendation) =>
+        recommendation._id.toString() === filter._id.toString() && recommendation.student.toString() === filter.student.toString()
+    ) || null);
+    genAI.models.generateContent = async () => {
+        const index = generation++;
+        const answer = attemptAnswers[Math.min(index, 1)];
+        const facultyId = facultyIds[Math.min(index, 1)];
+        return {
+            text: JSON.stringify({
+                analysis: `Assessment analysis for attempt ${index + 1}.`,
+                scores: groundedScores(question._id, answer),
+                facultyRecommendations: [{
+                    facultyId: facultyId.toString(),
+                    reason: `Grounded in this attempt's answer: ${answer}`,
+                }],
+            }),
+        };
+    };
+
+    try {
+        for (const attempt of attempts) {
+            const response = responseRecorder();
+            await generateAIRecommendation({
+                user: { id: studentId },
+                params: { assessmentResultId: attempt._id.toString() },
+            }, response);
+            assert.equal(response.statusCode, 201);
+        }
+
+        assert.equal(recommendations.length, 2);
+        assert.deepEqual(
+            recommendations.map((recommendation) => recommendation.assessmentResult.toString()),
+            attempts.map((attempt) => attempt._id.toString()),
+        );
+        assert.deepEqual(
+            recommendations.map((recommendation) => recommendation.basedOn.interests[0]),
+            attemptAnswers,
+        );
+        assert.deepEqual(
+            recommendations.map((recommendation) => recommendation.recommendedFaculties[0].faculty.toString()),
+            facultyIds.map((id) => id.toString()),
+        );
+    } finally {
+        AssessmentResult.findOne = originals.resultFindOne;
+        AssessmentQuestion.find = originals.questionFind;
+        Faculty.find = originals.facultyFind;
+        AIRecommendation.create = originals.recommendationCreate;
+        AIRecommendation.findOne = originals.recommendationFindOne;
+        genAI.models.generateContent = originals.generateContent;
     }
 });

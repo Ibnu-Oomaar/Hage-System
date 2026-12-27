@@ -127,8 +127,15 @@ function withModelStubs(fixture, generateContent, run) {
     const originalSave = fixture.result.save;
     fixture.result.save = async function save() { resultSaves += 1; return this; };
 
-    AssessmentResult.findOne = () => {
+    AssessmentResult.findOne = (filter) => {
         resultFindCalls += 1;
+        if (fixture.attempts) {
+            const attempt = fixture.attempts.find((item) =>
+                item._id.toString() === filter?._id?.toString() &&
+                item.student.toString() === filter?.student?.toString()
+            );
+            return queryResult(attempt || null);
+        }
         return queryResult(fixture.result);
     };
     AssessmentResult.create = async () => { resultCreates += 1; throw new Error('Reanalysis must not create a new assessment result.'); };
@@ -147,10 +154,23 @@ function withModelStubs(fixture, generateContent, run) {
     AssessmentResult.updateMany = async () => ({ acknowledged: true });
     AssessmentQuestion.updateMany = async () => ({ acknowledged: true });
     AssessmentQuestion.find = () => queryResult(fixture.questions);
-    AIRecommendation.findOne = async () => recommendation;
+    AIRecommendation.findOne = (filter) => {
+        if (fixture.recommendations) {
+            const match = fixture.recommendations.find((item) =>
+                (!filter._id || item._id.toString() === filter._id.toString()) &&
+                (!filter.student || item.student.toString() === filter.student.toString()) &&
+                (filter.assessmentResult === undefined ||
+                    (filter.assessmentResult === null ? item.assessmentResult == null :
+                        item.assessmentResult?.toString() === filter.assessmentResult.toString()))
+            );
+            return queryResult(match || null);
+        }
+        return queryResult(recommendation);
+    };
     AIRecommendation.create = async (document) => {
         recommendationCreates += 1;
         recommendation = { ...document, _id: new mongoose.Types.ObjectId(), save: async () => recommendation };
+        if (fixture.recommendations) fixture.recommendations.push(recommendation);
         return recommendation;
     };
     Faculty.find = () => {
@@ -218,6 +238,112 @@ test('completed result can be reanalyzed through the student API without changin
     assert.equal(result.resultFindCalls, 5);
     assert.equal(result.resultCreates, 0);
     assert.equal(result.resultSaves, 2);
+});
+
+test('viewing each attempt resolves its own recommendation even when result pointers are stale', async () => {
+    const fixture = makeFixture();
+    const firstId = new mongoose.Types.ObjectId();
+    const secondId = new mongoose.Types.ObjectId();
+    const sharedPointerId = new mongoose.Types.ObjectId();
+    const firstAttempt = new AssessmentResult({
+        _id: firstId,
+        assessment: fixture.result.assessment,
+        student: fixture.studentId,
+        resultSlug: 'student-assessment-attempt-one',
+        recommendation: sharedPointerId,
+        status: 'COMPLETED',
+        answers: [],
+    });
+    const secondAttempt = new AssessmentResult({
+        _id: secondId,
+        assessment: fixture.result.assessment,
+        student: fixture.studentId,
+        resultSlug: 'student-assessment-attempt-two',
+        recommendation: sharedPointerId,
+        status: 'COMPLETED',
+        answers: [],
+    });
+    const firstRecommendation = {
+        _id: new mongoose.Types.ObjectId(),
+        student: fixture.studentId,
+        assessmentResult: firstId,
+        tag: 'first attempt recommendation',
+        recommendedFaculties: [],
+    };
+    const secondRecommendation = {
+        _id: sharedPointerId,
+        student: fixture.studentId,
+        assessmentResult: secondId,
+        tag: 'second attempt recommendation',
+        recommendedFaculties: [],
+    };
+    fixture.result = firstAttempt;
+    fixture.attempts = [firstAttempt, secondAttempt];
+    fixture.recommendations = [firstRecommendation, secondRecommendation];
+
+    await withModelStubs(fixture, async () => ({ text: fixture.responseText }), async () => {
+        for (const [attempt, expectedRecommendation] of [
+            [firstAttempt, firstRecommendation],
+            [secondAttempt, secondRecommendation],
+            [firstAttempt, firstRecommendation],
+            [secondAttempt, secondRecommendation],
+        ]) {
+            const response = responseRecorder();
+            await getAssessmentResultById({
+                user: { id: fixture.studentId },
+                params: { assessmentId: attempt._id.toString() },
+            }, response);
+            assert.equal(response.statusCode, 200);
+            assert.equal(
+                response.body.data.assessmentResult.recommendation._id.toString(),
+                expectedRecommendation._id.toString(),
+            );
+        }
+
+        const unauthorized = responseRecorder();
+        await getAssessmentResultById({
+            user: { id: new mongoose.Types.ObjectId() },
+            params: { assessmentId: firstAttempt._id.toString() },
+        }, unauthorized);
+        assert.equal(unauthorized.statusCode, 404);
+    });
+
+    assert.equal(firstAttempt.recommendation.toString(), sharedPointerId.toString());
+    assert.equal(secondAttempt.recommendation.toString(), sharedPointerId.toString());
+});
+
+test('reanalyzing an attempt does not update a recommendation linked to another attempt', async () => {
+    const fixture = makeFixture();
+    const otherAttemptId = new mongoose.Types.ObjectId();
+    const otherRecommendation = {
+        _id: new mongoose.Types.ObjectId(),
+        student: fixture.studentId,
+        assessmentResult: otherAttemptId,
+        aiExplanation: 'Saved recommendations for another attempt.',
+        recommendedFaculties: [],
+    };
+    fixture.result.recommendation = otherRecommendation._id;
+    fixture.recommendations = [otherRecommendation];
+    const originalExplanation = otherRecommendation.aiExplanation;
+
+    const result = await withModelStubs(
+        fixture,
+        async () => ({ text: fixture.responseText }),
+        async () => {
+            const response = responseRecorder();
+            await reanalyzeAssessment({
+                user: { id: fixture.studentId },
+                params: { assessmentId: fixture.result._id.toString() },
+            }, response);
+            assert.equal(response.statusCode, 200);
+            assert.equal(fixture.result.recommendation.toString() === otherRecommendation._id.toString(), false);
+            assert.equal(otherRecommendation.aiExplanation, originalExplanation);
+        },
+    );
+
+    assert.equal(result.recommendationCreates, 1);
+    assert.equal(fixture.recommendations.length, 2);
+    assert.equal(fixture.recommendations[1].assessmentResult.toString(), fixture.result._id.toString());
 });
 
 test('initial completion retries paraphrased evidence, saves results, and keeps submitted answers', async () => {

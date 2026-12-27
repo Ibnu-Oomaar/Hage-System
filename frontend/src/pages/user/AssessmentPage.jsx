@@ -35,7 +35,7 @@ export default function AssessmentPage() {
 
   async function start() {
     try {
-      const started = await dispatch(startAssessment()).unwrap()
+      const started = await dispatch(startAssessment({ forceNew: true })).unwrap()
       if (!started.assessmentResult?._id) throw new Error('HAGE did not return the new assessment attempt. Please refresh and try again.')
       navigate(`/assessment/${encodeURIComponent(started.assessmentResult._id)}`)
     } catch (error) {

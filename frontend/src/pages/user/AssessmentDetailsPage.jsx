@@ -228,9 +228,9 @@ export default function AssessmentDetailsPage() {
   const hasAttemptQuestions = Array.isArray(current?.assessmentQuestions)
   const questionsForAttempt = hasAttemptQuestions ? current.assessmentQuestions : questions
 
-  async function startAnother() {
+  async function startAnother(forceNew = false) {
     try {
-      const started = await dispatch(startAssessment()).unwrap()
+      const started = await dispatch(startAssessment({ forceNew })).unwrap()
       if (!started.assessmentResult?._id) throw new Error('HAGE did not return the new assessment attempt. Please refresh and try again.')
       navigate(`/assessment/${encodeURIComponent(started.assessmentResult._id)}`)
     } catch (error) {
@@ -290,7 +290,7 @@ export default function AssessmentDetailsPage() {
           <p className="mb-4 text-sm leading-6 text-muted">
             Your answers will be saved to your assessment history and used to prepare your personalized analysis.
           </p>
-          <Button loading={startStatus === 'loading'} onClick={startAnother}>Start assessment</Button>
+          <Button loading={startStatus === 'loading'} onClick={() => startAnother()}>Start assessment</Button>
         </Card>
       </>
     )
@@ -300,7 +300,7 @@ export default function AssessmentDetailsPage() {
     return (
       <Results
         assessment={current}
-        onStartAnother={startAnother}
+        onStartAnother={() => startAnother(true)}
         onGenerateRecommendations={generateRecommendations}
         generationStatus={generationStatus}
         onReanalyze={() => dispatch(reanalyzeAssessment(current._id))}

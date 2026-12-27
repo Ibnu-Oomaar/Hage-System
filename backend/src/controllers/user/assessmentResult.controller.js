@@ -30,22 +30,45 @@ const populateAssessmentResult = (query) => query
     .populate({
         path: 'answers.question',
         select: 'question description category riasecDimension questionType options.label options.value isRequired order',
+    });
+
+const populateAttemptRecommendation = (query) => query
+    .populate({
+        path: 'recommendedFaculties.faculty',
+        populate: { path: 'department', populate: { path: 'university' } },
     })
     .populate({
-        path: 'recommendation',
-        populate: [
-            {
-                path: 'recommendedFaculties.faculty',
-                populate: { path: 'department', populate: { path: 'university' } },
-            },
-            {
-                path: 'recommendedFaculties.offeringFaculties',
-                populate: { path: 'department', populate: { path: 'university' } },
-            },
-            { path: 'selectedFaculty' },
-            { path: 'selectedUniversity' },
-        ],
+        path: 'recommendedFaculties.offeringFaculties',
+        populate: { path: 'department', populate: { path: 'university' } },
+    })
+    .populate({ path: 'selectedFaculty', populate: { path: 'department', populate: { path: 'university' } } })
+    .populate('selectedUniversity');
+
+async function recommendationForAttempt(assessmentResult, studentId) {
+    const linkedRecommendation = await populateAttemptRecommendation(AIRecommendation.findOne({
+        student: studentId,
+        assessmentResult: assessmentResult._id,
+    }).sort({ createdAt: -1 }));
+    if (linkedRecommendation) return linkedRecommendation;
+
+    // Older records may have a student-owned pointer without an
+    // assessmentResult link. Use it only when no other attempt points to it.
+    const pointerId = assessmentResult.recommendation?._id || assessmentResult.recommendation;
+    if (!pointerId) return null;
+    const legacyRecommendation = await populateAttemptRecommendation(AIRecommendation.findOne({
+        _id: pointerId,
+        student: studentId,
+        assessmentResult: null,
+    }));
+    if (!legacyRecommendation) return null;
+
+    const otherAttemptReferences = await AssessmentResult.countDocuments({
+        _id: { $ne: assessmentResult._id },
+        student: studentId,
+        recommendation: pointerId,
     });
+    return otherAttemptReferences === 0 ? legacyRecommendation : null;
+}
 
 const snapshotQuestionsForAttempt = (assessmentResult) => (assessmentResult.questionSnapshot || [])
     .map((snapshot) => ({
@@ -157,6 +180,7 @@ export const getAssessmentQuestions = async (req, res) => {
 export const createAssessmentResult = async (req, res) => {
     try {
         const studentId = req.user.id;
+        const forceNew = req.body?.forceNew === true;
         const { assessment, isAvailable } = await getCurrentAssessmentAccess();
 
         if (!isAvailable) {
@@ -166,10 +190,10 @@ export const createAssessmentResult = async (req, res) => {
             });
         }
 
-        // Starting again resumes the student's latest unfinished attempt. This
-        // keeps saved answers and the question snapshot together while still
-        // allowing a fresh attempt after the current one has been completed.
-        const inProgressAttempt = await AssessmentResult.findOne({
+        // The history page can resume a saved draft, but "Start another attempt"
+        // from a completed result must create an independent result even when
+        // the student also has an older unfinished attempt.
+        const inProgressAttempt = forceNew ? null : await AssessmentResult.findOne({
             student: studentId,
             assessment: assessment._id,
             status: 'IN_PROGRESS',
@@ -701,9 +725,10 @@ export const reanalyzeAssessment = async (req, res) => {
             });
         }
 
-        let recommendation = assessmentResult.recommendation
-            ? await AIRecommendation.findOne({ _id: assessmentResult.recommendation, student: studentId })
-            : null;
+        let recommendation = await AIRecommendation.findOne({
+            student: studentId,
+            assessmentResult: assessmentResult._id,
+        }).sort({ createdAt: -1 });
         if (!recommendation) {
             recommendation = await createAssessmentRecommendation({
                 studentId,
@@ -910,6 +935,7 @@ export const getAssessmentResultById = async (req, res) => {
         const assessment = await Assessment.findById(assessmentResult.assessment).select('title slug');
         await ensureAssessmentResultSlug(assessmentResult, assessment);
         const assessmentQuestions = await getQuestionsForAttempt(assessmentResult);
+        const recommendation = await recommendationForAttempt(assessmentResult, studentId);
 
         return res.status(200).json({
             isSuccess: true,
@@ -920,6 +946,7 @@ export const getAssessmentResultById = async (req, res) => {
                     assessmentSlug: assessment?.slug || null,
                     assessmentTitle: assessment?.title || 'Assessment',
                     assessmentQuestions,
+                    recommendation,
                 },
                 assessment: assessment
                     ? { _id: assessment._id, title: assessment.title, slug: assessment.slug }
@@ -973,6 +1000,9 @@ export const getAssessmentResultBySlug = async (req, res) => {
         const assessmentQuestions = assessmentResult
             ? await getQuestionsForAttempt(assessmentResult)
             : [];
+        const recommendation = assessmentResult
+            ? await recommendationForAttempt(assessmentResult, studentId)
+            : null;
 
         const resultWithSlug = assessmentResult
             ? {
@@ -980,6 +1010,7 @@ export const getAssessmentResultBySlug = async (req, res) => {
                 assessmentSlug: assessment.slug,
                 assessmentTitle: assessment.title,
                 assessmentQuestions,
+                recommendation,
             }
             : null;
 

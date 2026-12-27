@@ -6,7 +6,7 @@ import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 export const fetchAssessments = createApiThunk('assessment/list', (params) => assessmentApi.list(params))
 export const fetchAssessment = createApiThunk('assessment/get', ({ slug, resultSlug }) => assessmentApi.get(slug, resultSlug))
 export const fetchQuestions = createApiThunk('assessment/questions', () => fetchAssessmentQuestions())
-export const startAssessment = createApiThunk('assessment/start', () => assessmentApi.create(), {
+export const startAssessment = createApiThunk('assessment/start', (options) => assessmentApi.create(options), {
   condition: (_, { getState }) => getState().assessment.startStatus !== 'loading',
 })
 export const deleteAssessment = createApiThunk('assessment/delete', (id) => assessmentApi.remove(id))

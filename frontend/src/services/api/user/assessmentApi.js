@@ -10,6 +10,23 @@ export const assessmentApi = {
     return { items: body.data.assessmentResults, pagination: paginationOf(body.pagination) }
   },
   async get(slug, resultSlug) {
+    // History links carry the selected attempt's Mongo ID. Resolve it directly
+    // so it cannot be mistaken for an assessment slug or fall back to latest.
+    if (isObjectId(slug) && !resultSlug) {
+      try {
+        const body = await send({ url: `${BASE}/${encodeURIComponent(slug)}` })
+        const result = body.data.assessmentResult
+        if (result?._id?.toString() !== slug.toLowerCase()) {
+          throw new Error('The requested assessment attempt could not be verified.')
+        }
+        return body.data
+      } catch (idError) {
+        // Preserve valid 24 character assessment slugs: try the slug route if
+        // the authenticated student-owned attempt lookup returned 404.
+        if (idError?.response?.status !== 404) throw idError
+      }
+    }
+
     const attemptPath = resultSlug ? `/${encodeURIComponent(resultSlug)}` : ''
     const slugUrl = `${BASE}/by-assessment/${encodeURIComponent(slug)}${attemptPath}`
     try {
@@ -38,8 +55,8 @@ export const assessmentApi = {
       return { assessmentResult, assessment: body.data.assessment || null }
     }
   },
-  async create() {
-    const body = await send({ method: 'post', url: BASE, data: {} })
+  async create({ forceNew = false } = {}) {
+    const body = await send({ method: 'post', url: BASE, data: { forceNew } })
     return {
       assessmentResult: body.data.assessmentResult,
       assessmentSlug: body.data.assessmentSlug,
