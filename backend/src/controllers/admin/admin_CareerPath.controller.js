@@ -134,7 +134,7 @@ export const getAllCareerPaths = async (req, res) => {
 
         // Filter by status
         if (status) {
-            const allowedStatuses = ['ACTIVE', 'INACTIVE', 'SUSPENDED'];
+            const allowedStatuses = ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DELETED'];
 
             if (!allowedStatuses.includes(status)) {
                 return res.status(400).json({
@@ -394,6 +394,13 @@ export const deactivateCareerPath = async (req, res) => {
             });
         }
 
+        if (careerPath.status === 'DELETED') {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'A deleted career path cannot be deactivated.',
+            });
+        }
+
         // Deactivate Career Path
         careerPath.status = 'INACTIVE';
 
@@ -414,6 +421,34 @@ export const deactivateCareerPath = async (req, res) => {
             isSuccess: false,
             message: 'Internal server error.',
         });
+    }
+};
+
+export const deleteCareerPath = async (req, res) => {
+    try {
+        const { careerPathId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(careerPathId)) {
+            return res.status(400).json({ isSuccess: false, message: 'Invalid career path ID.' });
+        }
+
+        const careerPath = await CareerPath.findById(careerPathId);
+        if (!careerPath) {
+            return res.status(404).json({ isSuccess: false, message: 'Career path not found.' });
+        }
+        if (careerPath.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'Career path is already deleted.' });
+        }
+
+        careerPath.status = 'DELETED';
+        await careerPath.save();
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Career path deleted successfully.',
+            data: { careerPath },
+        });
+    } catch (error) {
+        console.error('Delete Career Path Error:', error);
+        return res.status(500).json({ isSuccess: false, message: 'Failed to delete career path.' });
     }
 };
 
@@ -459,6 +494,12 @@ export const suspendCareerPath = async (req, res) => {
             return res.status(400).json({
                 isSuccess: false,
                 message: 'Career path is already suspended.',
+            });
+        }
+        if (careerPath.status === 'DELETED') {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'A deleted career path cannot be suspended.',
             });
         }
 
@@ -518,6 +559,13 @@ export const activateCareerPath = async (req, res) => {
             return res.status(400).json({
                 isSuccess: false,
                 message: 'Career path is already active.',
+            });
+        }
+
+        if (careerPath.status === 'DELETED') {
+            return res.status(400).json({
+                isSuccess: false,
+                message: 'A deleted career path cannot be activated.',
             });
         }
 

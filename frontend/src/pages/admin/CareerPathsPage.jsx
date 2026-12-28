@@ -4,7 +4,7 @@ import ResourceManager from '../../components/admin/ResourceManager.jsx'
 import { CareerPathPreview } from '../../components/admin/previews.jsx'
 import { parentOptions, statusActions } from '../../components/admin/statusActions.js'
 import { StatusBadge } from '../../components/common/Badge.jsx'
-import { RECORD_STATUSES } from '../../constants/options.js'
+import { DELETABLE_RECORD_STATUSES } from '../../constants/options.js'
 import { adminCareerPaths } from '../../redux/admin/careerPathSlice.js'
 import { adminFaculties } from '../../redux/admin/facultySlice.js'
 import { formatDateTime } from '../../utils/format.js'
@@ -28,7 +28,7 @@ const COLUMNS = [
   { header: 'Status', cell: (item) => <StatusBadge status={item.status} /> },
 ]
 
-const actions = statusActions('career path', { suspendReason: true })
+const actions = statusActions('career path', { suspendReason: true, allowDelete: true })
 const titleOf = (item) => item.title
 
 export default function CareerPathsPage() {
@@ -68,7 +68,7 @@ export default function CareerPathsPage() {
   )
 
   const filters = [
-    { key: 'status', label: 'Status', allLabel: 'All statuses', options: RECORD_STATUSES },
+    { key: 'status', label: 'Status', allLabel: 'All statuses', options: DELETABLE_RECORD_STATUSES },
     {
       key: 'faculty',
       label: 'Faculty',

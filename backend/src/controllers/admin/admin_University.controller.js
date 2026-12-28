@@ -166,7 +166,7 @@ export const getAllUniversities = async (req, res) => {
 
         // 3. FILTER BY STATUS
         if (status) {
-            if (!['ACTIVE', 'INACTIVE'].includes(status.toUpperCase())) {
+            if (!['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DELETED'].includes(status.toUpperCase())) {
                 return res.status(400).json({
                     isSuccess: false,
                     message: 'Invalid university status.',
@@ -492,23 +492,23 @@ export const deleteUniversity = async (req, res) => {
             });
         }
 
-        // 3. CHECK IF ALREADY INACTIVE
-        if (university.status === 'INACTIVE') {
+        // 3. CHECK IF ALREADY DELETED
+        if (university.status === 'DELETED') {
             return res.status(400).json({
                 isSuccess: false,
-                message: 'This university is already inactive.',
+                message: 'This university is already deleted.',
             });
         }
 
-        // 4. DEACTIVATE UNIVERSITY
-        university.status = 'INACTIVE';
+        // 4. SOFT DELETE UNIVERSITY
+        university.status = 'DELETED';
 
         await university.save();
 
         // 5. SEND RESPONSE
         return res.status(200).json({
             isSuccess: true,
-            message: 'University deactivated successfully.',
+            message: 'University deleted successfully.',
             data: {
                 universityId: university._id,
                 status: university.status,
@@ -522,6 +522,37 @@ export const deleteUniversity = async (req, res) => {
             isSuccess: false,
             message: 'Oops! Something went wrong while deleting the university.',
         });
+    }
+};
+
+export const deactivateUniversity = async (req, res) => {
+    try {
+        const { universityId } = req.params;
+        if (!/^[0-9a-fA-F]{24}$/.test(universityId || '')) {
+            return res.status(400).json({ isSuccess: false, message: 'Invalid university ID.' });
+        }
+
+        const university = await University.findById(universityId);
+        if (!university) {
+            return res.status(404).json({ isSuccess: false, message: 'University not found.' });
+        }
+        if (university.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted university cannot be deactivated.' });
+        }
+        if (university.status === 'INACTIVE') {
+            return res.status(400).json({ isSuccess: false, message: 'This university is already inactive.' });
+        }
+
+        university.status = 'INACTIVE';
+        await university.save();
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'University deactivated successfully.',
+            data: { universityId: university._id, status: university.status },
+        });
+    } catch (error) {
+        console.error('Deactivate University Error:', error);
+        return res.status(500).json({ isSuccess: false, message: 'Oops! Something went wrong while deactivating the university.' });
     }
 };
 
@@ -566,6 +597,9 @@ export const suspendUniversity = async (req, res) => {
                 isSuccess: false,
                 message: 'An inactive university cannot be suspended.',
             });
+        }
+        if (university.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted university cannot be suspended.' });
         }
 
         // 4. SUSPEND UNIVERSITY
@@ -684,6 +718,10 @@ export const activateUniversity = async (req, res) => {
                 isSuccess: false,
                 message: 'This university is already active.',
             });
+        }
+
+        if (university.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted university cannot be activated.' });
         }
 
         // 4. ACTIVATE UNIVERSITY

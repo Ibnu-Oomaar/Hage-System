@@ -22,5 +22,6 @@ export const facultyApi = {
     deactivate: (id) => send({ method: 'patch', url: `${BASE}/${id}/deactivate`, data: {} }),
     suspend: (id, data) => send({ method: 'patch', url: `${BASE}/${id}/suspend`, data }),
     activate: (id) => send({ method: 'patch', url: `${BASE}/${id}/activate`, data: {} }),
+    remove: (id) => send({ method: 'delete', url: `${BASE}/${id}` }),
   },
 }

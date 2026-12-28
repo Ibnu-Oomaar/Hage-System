@@ -5,7 +5,7 @@ import { FacultyPreview } from '../../components/admin/previews.jsx'
 import { parentOptions, statusActions } from '../../components/admin/statusActions.js'
 import { StatusBadge } from '../../components/common/Badge.jsx'
 import RemoteImage from '../../components/common/RemoteImage.jsx'
-import { RECORD_STATUSES } from '../../constants/options.js'
+import { DELETABLE_RECORD_STATUSES } from '../../constants/options.js'
 import { adminDepartments } from '../../redux/admin/departmentSlice.js'
 import { adminFaculties } from '../../redux/admin/facultySlice.js'
 import { formatDateTime } from '../../utils/format.js'
@@ -37,7 +37,7 @@ const COLUMNS = [
   { header: 'Status', cell: (item) => <StatusBadge status={item.status} /> },
 ]
 
-const actions = statusActions('faculty', { suspendReason: true })
+const actions = statusActions('faculty', { suspendReason: true, allowDelete: true })
 
 export default function FacultiesPage() {
   const dispatch = useDispatch()
@@ -87,7 +87,7 @@ export default function FacultiesPage() {
   )
 
   const filters = [
-    { key: 'status', label: 'Status', allLabel: 'All statuses', options: RECORD_STATUSES },
+    { key: 'status', label: 'Status', allLabel: 'All statuses', options: DELETABLE_RECORD_STATUSES },
     {
       key: 'department',
       label: 'Department',

@@ -159,6 +159,7 @@ export const getAllDepartments = async (req, res) => {
                 'ACTIVE',
                 'INACTIVE',
                 'SUSPENDED',
+                'DELETED',
             ];
 
             if (!allowedStatuses.includes(status.toUpperCase())) {
@@ -466,23 +467,23 @@ export const deleteDepartment = async (req, res) => {
             });
         }
 
-        // 3. CHECK CURRENT STATUS
-        if (department.status === 'INACTIVE') {
+        // 3. CHECK IF ALREADY DELETED
+        if (department.status === 'DELETED') {
             return res.status(400).json({
                 isSuccess: false,
-                message: 'This department is already inactive.',
+                message: 'This department is already deleted.',
             });
         }
 
-        // 4. DEACTIVATE DEPARTMENT
-        department.status = 'INACTIVE';
+        // 4. SOFT DELETE DEPARTMENT
+        department.status = 'DELETED';
 
         await department.save();
 
         // 5. SUCCESS RESPONSE
         return res.status(200).json({
             isSuccess: true,
-            message: 'Department deactivated successfully.',
+            message: 'Department deleted successfully.',
             data: {
                 departmentId: department._id,
                 status: department.status,
@@ -494,8 +495,39 @@ export const deleteDepartment = async (req, res) => {
 
         return res.status(500).json({
             isSuccess: false,
-            message: 'Oops! Something went wrong while deactivating the department.',
+            message: 'Oops! Something went wrong while deleting the department.',
         });
+    }
+};
+
+export const deactivateDepartment = async (req, res) => {
+    try {
+        const { departmentId } = req.params;
+        if (!/^[0-9a-fA-F]{24}$/.test(departmentId || '')) {
+            return res.status(400).json({ isSuccess: false, message: 'Invalid department ID.' });
+        }
+
+        const department = await Department.findById(departmentId);
+        if (!department) {
+            return res.status(404).json({ isSuccess: false, message: 'Department not found.' });
+        }
+        if (department.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted department cannot be deactivated.' });
+        }
+        if (department.status === 'INACTIVE') {
+            return res.status(400).json({ isSuccess: false, message: 'This department is already inactive.' });
+        }
+
+        department.status = 'INACTIVE';
+        await department.save();
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Department deactivated successfully.',
+            data: { departmentId: department._id, status: department.status },
+        });
+    } catch (error) {
+        console.error('Deactivate Department Error:', error);
+        return res.status(500).json({ isSuccess: false, message: 'Oops! Something went wrong while deactivating the department.' });
     }
 };
 
@@ -536,6 +568,9 @@ export const suspendDepartment = async (req, res) => {
                 isSuccess: false,
                 message: 'An inactive department cannot be suspended.',
             });
+        }
+        if (department.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted department cannot be suspended.' });
         }
 
         // 4. SUSPEND DEPARTMENT
@@ -593,6 +628,10 @@ export const activateDepartment = async (req, res) => {
                 isSuccess: false,
                 message: 'This department is already active.',
             });
+        }
+
+        if (department.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted department cannot be activated.' });
         }
 
         // 4. ACTIVATE DEPARTMENT

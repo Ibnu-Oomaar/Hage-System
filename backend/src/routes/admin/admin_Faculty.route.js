@@ -4,6 +4,7 @@ import {
     activateFaculty,
     createFaculty,
     deactivateFaculty,
+    deleteFaculty,
     getAllFaculties,
     getFacultyById,
     suspendFaculty,
@@ -42,10 +43,13 @@ router.patch('/:facultyId', updateFaculty);
 // 5. DEACTIVATE FACULTY
 router.patch('/:facultyId/deactivate', deactivateFaculty);
 
-// 6. SUSPEND FACULTY
+// 6. DELETE FACULTY
+router.delete('/:facultyId', deleteFaculty);
+
+// 7. SUSPEND FACULTY
 router.patch('/:facultyId/suspend', suspendFaculty);
 
-// 7. ACTIVATE FACULTY
+// 8. ACTIVATE FACULTY
 router.patch('/:facultyId/activate', activateFaculty);
 
 // ==========================================

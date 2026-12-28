@@ -68,7 +68,7 @@ const COLUMNS = [
   { header: 'Status', cell: (item) => <StatusBadge status={item.status} /> },
 ]
 
-const actions = statusActions('university')
+const actions = statusActions('university', { allowDelete: true })
 
 export default function UniversitiesPage() {
   return (
@@ -83,7 +83,7 @@ export default function UniversitiesPage() {
       filters={[{ key: 'status', label: 'Status', allLabel: 'All statuses', options: UNIVERSITY_FILTER_STATUSES }]}
       columns={COLUMNS}
       actions={actions}
-      // The status is changed with the Activate, Deactivate and Suspend buttons.
+      // Status changes and deletion are handled by the row actions.
       fields={FIELDS}
       transform={transform}
       preview={(values) => <UniversityPreview values={values} />}

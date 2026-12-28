@@ -48,7 +48,7 @@ const careerPathSchema = new mongoose.Schema(
 
         status: {
             type: String,
-            enum: ['ACTIVE', 'INACTIVE' , 'SUSPENDED'],
+            enum: ['ACTIVE', 'INACTIVE', 'SUSPENDED', 'DELETED'],
             default: 'ACTIVE',
         },
 

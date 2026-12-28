@@ -3,6 +3,7 @@ import {Router} from 'express';
 import {
     activateDepartment,
     createDepartment,
+    deactivateDepartment,
     deleteDepartment,
     getAllDepartments,
     getDepartmentById,
@@ -42,18 +43,17 @@ router.get('/:departmentId', getDepartmentById);
 router.patch('/:departmentId', updateDepartment);
 
 // ==========================================
-// 5. DELETE (DEACTIVATE) DEPARTMENT
+// 5. DELETE DEPARTMENT
 // ==========================================
 router.delete('/:departmentId', deleteDepartment);
 
-// ==========================================
-// 6. SUSPEND DEPARTMENT
-// ==========================================
+// 6. DEACTIVATE DEPARTMENT
+router.patch('/:departmentId/deactivate', deactivateDepartment);
+
+// 7. SUSPEND DEPARTMENT
 router.patch('/:departmentId/suspend', suspendDepartment);
 
-// ==========================================
-// 7. ACTIVATE DEPARTMENT
-// ==========================================
+// 8. ACTIVATE DEPARTMENT
 router.patch('/:departmentId/activate', activateDepartment);
 
 export default router;

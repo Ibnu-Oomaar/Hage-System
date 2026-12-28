@@ -3,6 +3,7 @@ import {Router} from 'express';
 import {
     activateUniversity,
     createUniversity,
+    deactivateUniversity,
     deleteUniversity,
     getAllUniversities,
     getUniversityById,
@@ -42,18 +43,17 @@ router.get('/:universityId', getUniversityById);
 router.patch('/:universityId', updateUniversity);
 
 // ==========================================
-// 5. DELETE (DEACTIVATE) UNIVERSITY
+// 5. DELETE UNIVERSITY
 // ==========================================
 router.delete('/:universityId', deleteUniversity);
 
-// ==========================================
-// 6. SUSPEND UNIVERSITY
-// ==========================================
+// 6. DEACTIVATE UNIVERSITY
+router.patch('/:universityId/deactivate', deactivateUniversity);
+
+// 7. SUSPEND UNIVERSITY
 router.patch('/:universityId/suspend', suspendUniversity);
 
-// ==========================================
-// 7. ACTIVATE UNIVERSITY
-// ==========================================
+// 8. ACTIVATE UNIVERSITY
 router.patch('/:universityId/activate', activateUniversity);
 
 export default router;

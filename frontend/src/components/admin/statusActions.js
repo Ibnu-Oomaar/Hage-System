@@ -1,10 +1,13 @@
 /**
  * The activate, deactivate and suspend buttons of a catalog record.
+ * `allowDelete` adds a delete action for selected catalog resources.
  * `suspendReason` is for resources whose suspend endpoint requires one.
  */
-export function statusActions(noun, { suspendReason = false } = {}) {
-  return (item) =>
-    [
+export function statusActions(noun, { suspendReason = false, allowDelete = false } = {}) {
+  return (item) => {
+    if (item.status === 'DELETED') return []
+
+    return [
       item.status !== 'ACTIVE' && {
         action: 'activate',
         label: 'Activate',
@@ -26,7 +29,15 @@ export function statusActions(noun, { suspendReason = false } = {}) {
         message: `The ${noun} is blocked until you activate it again.`,
         done: `Suspended the ${noun}.`,
       },
+      allowDelete && {
+        action: 'remove',
+        label: 'Delete',
+        destructive: true,
+        message: `The ${noun} will be marked deleted and cannot be restored from this app.`,
+        done: `Deleted the ${noun}.`,
+      },
     ].filter(Boolean)
+  }
 }
 
 /** Parent records for a form dropdown: active ones, plus the current one. */

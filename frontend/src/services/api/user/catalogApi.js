@@ -58,7 +58,7 @@ export const facultyCatalogApi = {
   },
   async get(id) {
     const body = await send({ url: `${endpoint('faculties')}/${id}` })
-    return body.data
+    return body.data.faculty
   },
 }
 

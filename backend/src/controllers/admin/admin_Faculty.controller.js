@@ -192,6 +192,7 @@ export const getAllFaculties = async (req, res) => {
                 'ACTIVE',
                 'INACTIVE',
                 'SUSPENDED',
+                'DELETED',
             ];
 
             if (!allowedStatuses.includes(status)) {
@@ -493,6 +494,10 @@ export const deactivateFaculty = async (req, res) => {
             });
         }
 
+        if (faculty.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted faculty cannot be deactivated.' });
+        }
+
         // 4. DEACTIVATE FACULTY
         faculty.status = 'INACTIVE';
 
@@ -511,6 +516,34 @@ export const deactivateFaculty = async (req, res) => {
             isSuccess: false,
             message: 'Failed to deactivate faculty.',
         });
+    }
+};
+
+export const deleteFaculty = async (req, res) => {
+    try {
+        const { facultyId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(facultyId)) {
+            return res.status(400).json({ isSuccess: false, message: 'Invalid faculty ID.' });
+        }
+
+        const faculty = await Faculty.findById(facultyId);
+        if (!faculty) {
+            return res.status(404).json({ isSuccess: false, message: 'Faculty not found.' });
+        }
+        if (faculty.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'Faculty is already deleted.' });
+        }
+
+        faculty.status = 'DELETED';
+        await faculty.save();
+        return res.status(200).json({
+            isSuccess: true,
+            message: 'Faculty deleted successfully.',
+            data: faculty,
+        });
+    } catch (error) {
+        console.error('Delete Faculty Error:', error);
+        return res.status(500).json({ isSuccess: false, message: 'Failed to delete faculty.' });
     }
 };
 
@@ -560,6 +593,9 @@ export const suspendFaculty = async (req, res) => {
                 isSuccess: false,
                 message: 'Faculty is already suspended.',
             });
+        }
+        if (faculty.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted faculty cannot be suspended.' });
         }
 
         // 5. SUSPEND FACULTY
@@ -620,6 +656,10 @@ export const activateFaculty = async (req, res) => {
                 isSuccess: false,
                 message: 'Faculty is already active.',
             });
+        }
+
+        if (faculty.status === 'DELETED') {
+            return res.status(400).json({ isSuccess: false, message: 'A deleted faculty cannot be activated.' });
         }
 
         // 4. CHECK PARENT DEPARTMENT

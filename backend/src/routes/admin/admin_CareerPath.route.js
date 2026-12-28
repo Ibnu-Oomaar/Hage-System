@@ -4,6 +4,7 @@ import {
     activateCareerPath,
     createCareerPath,
     deactivateCareerPath,
+    deleteCareerPath,
     getAllCareerPaths,
     getCareerPathById,
     suspendCareerPath,
@@ -36,10 +37,13 @@ router.patch('/:careerPathId', updateCareerPath);
 // 5. Deactivate Career Path
 router.patch('/:careerPathId/deactivate', deactivateCareerPath);
 
-// 6. Suspend Career Path
+// 6. Delete Career Path
+router.delete('/:careerPathId', deleteCareerPath);
+
+// 7. Suspend Career Path
 router.patch('/:careerPathId/suspend', suspendCareerPath);
 
-// 7. Activate Career Path
+// 8. Activate Career Path
 router.patch('/:careerPathId/activate', activateCareerPath);
 
 export default router;
