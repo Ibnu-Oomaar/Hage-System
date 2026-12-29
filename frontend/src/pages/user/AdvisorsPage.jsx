@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import Button from '../../components/common/Button.jsx'
 import Card from '../../components/common/Card.jsx'
@@ -50,12 +50,13 @@ function AdvisorCard({ advisor }) {
 
 function Directory() {
   const dispatch = useDispatch()
-  const { items, pagination, listStatus, listError } = useSelector(advisorCatalog.select)
   const [query, setQuery] = useState({ page: 1, specialization: '' })
+  const listQuery = useMemo(() => ({ ...query, limit: CARD_PAGE_SIZE }), [query])
+  const { items, pagination, status: listStatus, error: listError, hasData } = useSelector((state) => advisorCatalog.selectList(state, listQuery))
 
   const load = useCallback(() => {
-    dispatch(advisorCatalog.thunks.fetchList({ ...query, limit: CARD_PAGE_SIZE }))
-  }, [dispatch, query])
+    dispatch(advisorCatalog.thunks.fetchList(listQuery))
+  }, [dispatch, listQuery])
   useEffect(load, [load])
 
   return (
@@ -66,9 +67,9 @@ function Directory() {
           onSearch={(specialization) => setQuery({ page: 1, specialization })}
         />
       </div>
-      {listStatus === 'failed' ? (
+      {listStatus === 'failed' && !hasData ? (
         <ErrorState error={listError} onRetry={load} />
-      ) : listStatus !== 'succeeded' ? (
+      ) : listStatus !== 'succeeded' && !hasData ? (
         <LoadingBlock />
       ) : items.length === 0 ? (
         <EmptyState icon="users" title={query.specialization ? 'No advisor has that specialization' : 'No advisors are listed yet'}>

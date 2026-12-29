@@ -141,7 +141,7 @@ export default function FacultyDetailsPage() {
   const dispatch = useDispatch()
   const catalog = isCatalogEnabled('faculties')
   const session = useSelector(selectUserSession)
-  const fromCatalog = useSelector(facultyCatalog.select)
+  const fromCatalog = useSelector((state) => facultyCatalog.selectOne(state, facultyId))
   const known = useSelector((state) => state.savedFaculty.known)
   const signedIn = session === 'authenticated'
 
@@ -155,8 +155,8 @@ export default function FacultyDetailsPage() {
   // Still finding out whether the visitor is signed in.
   const checking = !catalog && (session === 'checking' || (session === 'unknown' && hasSessionHint('user')))
   const current = known.id === facultyId ? known : { faculty: null, status: 'loading', error: null }
-  const faculty = catalog ? fromCatalog.current : signedIn ? current.faculty : null
-  const status = catalog ? fromCatalog.currentStatus : checking ? 'loading' : current.status
+  const faculty = catalog ? fromCatalog.record : signedIn ? current.faculty : null
+  const status = catalog ? fromCatalog.status : checking ? 'loading' : current.status
   const noSource = !catalog && !checking && (!signedIn || (current.status === 'succeeded' && !current.faculty))
 
   return (
@@ -166,7 +166,7 @@ export default function FacultyDetailsPage() {
       title={faculty?.name}
       enabled
       status={noSource ? 'succeeded' : status}
-      error={catalog ? fromCatalog.currentError : current.error}
+      error={catalog ? fromCatalog.error : current.error}
       onRetry={load}
     >
       {faculty && <Faculty faculty={faculty} />}

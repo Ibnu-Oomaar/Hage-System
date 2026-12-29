@@ -91,8 +91,8 @@ export function HeroCard({ label, value, delta, note, primary, secondary, tilesT
 }
 
 /** One of the four small counts. `accent` is the filled indigo tile. */
-export function StatTile({ label, value, to, icon, records, note, accent = false }) {
-  const added = records ? addedThisMonth(records) : null
+export function StatTile({ label, value, to, icon, added, records, note, accent = false }) {
+  const addedCount = added ?? (records ? addedThisMonth(records) : null)
   const soft = accent ? 'text-white/85' : 'text-muted'
 
   return (
@@ -107,12 +107,12 @@ export function StatTile({ label, value, to, icon, records, note, accent = false
       <span>
         <span className="block font-display text-3xl font-semibold">{value ?? '–'}</span>
         <span className={`mt-1 flex flex-wrap items-center gap-1.5 text-xs ${soft}`}>
-          {added === null ? (
+          {addedCount === null ? (
             note
           ) : (
             <>
-              <span className={`rounded-full px-2 py-0.5 font-semibold ${accent ? 'bg-white/20' : added ? 'bg-accent/15 text-accent-ink' : 'bg-card'}`}>
-                +{added}
+              <span className={`rounded-full px-2 py-0.5 font-semibold ${accent ? 'bg-white/20' : addedCount ? 'bg-accent/15 text-accent-ink' : 'bg-card'}`}>
+                +{addedCount}
               </span>
               this month
             </>

@@ -355,7 +355,7 @@ export default function DashboardPage() {
 
   /* Loading and error states */
 
-  if (status === 'failed') {
+  if (status === 'failed' && !sections) {
     return <ErrorState onRetry={load} />
   }
 

@@ -1,17 +1,52 @@
 import { createSlice } from '@reduxjs/toolkit'
 import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 
+const CACHE_TTL = 60_000
+const MAX_CACHE_ENTRIES = 30
+
+const EMPTY_LIST = { items: [], pagination: { page: 1, totalPages: 0, total: 0 }, status: 'idle', error: null, hasData: false }
+const EMPTY_OPTIONS = { items: [], status: 'idle', error: null, hasData: false }
+const EMPTY_RECORD = { record: null, status: 'idle', error: null, hasData: false }
+
+function keyOf(value) {
+  if (value == null) return '{}'
+  if (typeof value !== 'object') return String(value)
+  return JSON.stringify(Object.fromEntries(Object.entries(value).sort(([left], [right]) => left.localeCompare(right))))
+}
+
+function shouldFetch(cache, key) {
+  const entry = cache?.[key]
+  if (!entry) return true
+  if (entry.isFetching || entry.status === 'loading') return false
+  return entry.status === 'failed' || Date.now() - entry.updatedAt >= CACHE_TTL
+}
+
+function prune(cache, keepKey) {
+  const entries = Object.entries(cache)
+    .filter(([key, entry]) => key !== keepKey && !entry.isFetching && entry.status !== 'loading')
+    .sort(([, left], [, right]) => left.updatedAt - right.updatedAt)
+  while (Object.keys(cache).length > MAX_CACHE_ENTRIES && entries.length) {
+    delete cache[entries.shift()[0]]
+  }
+}
+
 /**
- * A list + detail + mutation slice for one backend resource.
- * `name` must match the key the reducer is registered under in the store.
+ * A list + detail + mutation slice for one backend resource. List, option and
+ * detail responses are cached by their request arguments for one minute.
  */
 export function createResourceSlice(name, api) {
-  const fetchList = createApiThunk(`${name}/fetchList`, (params) => api.list(params))
-  const fetchOne = createApiThunk(`${name}/fetchOne`, (id) => api.get(id))
+  const fetchList = createApiThunk(`${name}/fetchList`, (params) => api.list(params), {
+    condition: (params, { getState }) => shouldFetch(getState()[name].listCache, keyOf(params)),
+  })
+  const fetchOne = createApiThunk(`${name}/fetchOne`, (id) => api.get(id), {
+    condition: (id, { getState }) => shouldFetch(getState()[name].recordCache, keyOf(id)),
+  })
   // Up to 100 records for dropdowns and related lists, kept apart from the paged list.
   const fetchOptions = createApiThunk(`${name}/fetchOptions`, async (params) => {
     const { items } = await api.list({ limit: 100, ...params })
     return items
+  }, {
+    condition: (params, { getState }) => shouldFetch(getState()[name].optionsCache, keyOf(params)),
   })
   const notBusy = { condition: (_, { getState }) => getState()[name].mutationStatus !== 'loading' }
   const create = createApiThunk(`${name}/create`, (data) => api.create(data), notBusy)
@@ -23,19 +58,11 @@ export function createResourceSlice(name, api) {
   )
 
   const initialState = {
-    items: [],
-    pagination: { page: 1, totalPages: 0, total: 0 },
-    listStatus: 'idle',
-    listError: null,
-    listRequestId: null,
-    current: null,
-    currentStatus: 'idle',
-    currentError: null,
-    currentRequestId: null,
+    listCache: {},
+    recordCache: {},
+    optionsCache: {},
     mutationStatus: 'idle',
     mutationError: null,
-    options: [],
-    optionsStatus: 'idle',
   }
 
   const slice = createSlice({
@@ -46,60 +73,107 @@ export function createResourceSlice(name, api) {
         state.mutationStatus = 'idle'
         state.mutationError = null
       },
-      clearCurrent(state) {
-        state.current = null
-        state.currentStatus = 'idle'
-        state.currentError = null
+      clearCurrent(state, action) {
+        if (action.payload == null) state.recordCache = {}
+        else delete state.recordCache[keyOf(action.payload)]
       },
     },
     extraReducers(builder) {
       builder
         .addCase(fetchList.pending, (state, action) => {
-          state.listStatus = 'loading'
-          state.listError = null
-          state.listRequestId = action.meta.requestId
+          const key = keyOf(action.meta.arg)
+          const previous = state.listCache[key]
+          state.listCache[key] = {
+            items: previous?.items ?? [],
+            pagination: previous?.pagination ?? EMPTY_LIST.pagination,
+            hasData: previous?.hasData ?? false,
+            updatedAt: previous?.updatedAt ?? 0,
+            status: previous?.hasData ? 'succeeded' : 'loading',
+            error: null,
+            requestId: action.meta.requestId,
+            isFetching: true,
+          }
         })
         .addCase(fetchList.fulfilled, (state, action) => {
-          // A slower, older search must not overwrite a newer one.
-          if (state.listRequestId !== action.meta.requestId) return
-          state.listStatus = 'succeeded'
-          state.items = action.payload.items
-          state.pagination = action.payload.pagination
+          const entry = state.listCache[keyOf(action.meta.arg)]
+          if (entry?.requestId !== action.meta.requestId) return
+          entry.status = 'succeeded'
+          entry.isFetching = false
+          entry.error = null
+          entry.items = action.payload.items
+          entry.pagination = action.payload.pagination
+          entry.hasData = true
+          entry.updatedAt = Date.now()
+          prune(state.listCache, keyOf(action.meta.arg))
         })
         .addCase(fetchList.rejected, (state, action) => {
-          if (state.listRequestId !== action.meta.requestId) return
-          state.listStatus = 'failed'
-          state.listError = action.payload
-          state.items = []
+          const entry = state.listCache[keyOf(action.meta.arg)]
+          if (entry?.requestId !== action.meta.requestId) return
+          entry.status = entry.hasData ? 'succeeded' : 'failed'
+          entry.isFetching = false
+          entry.error = action.payload
         })
         .addCase(fetchOne.pending, (state, action) => {
-          state.current = null
-          state.currentStatus = 'loading'
-          state.currentError = null
-          state.currentRequestId = action.meta.requestId
+          const key = keyOf(action.meta.arg)
+          const previous = state.recordCache[key]
+          state.recordCache[key] = {
+            record: previous?.record ?? null,
+            hasData: previous?.hasData ?? false,
+            updatedAt: previous?.updatedAt ?? 0,
+            status: previous?.hasData ? 'succeeded' : 'loading',
+            error: null,
+            requestId: action.meta.requestId,
+            isFetching: true,
+          }
         })
         .addCase(fetchOne.fulfilled, (state, action) => {
-          if (state.currentRequestId !== action.meta.requestId) return
-          state.current = action.payload
-          state.currentStatus = 'succeeded'
+          const entry = state.recordCache[keyOf(action.meta.arg)]
+          if (entry?.requestId !== action.meta.requestId) return
+          entry.record = action.payload
+          entry.hasData = true
+          entry.status = 'succeeded'
+          entry.isFetching = false
+          entry.error = null
+          entry.updatedAt = Date.now()
+          prune(state.recordCache, keyOf(action.meta.arg))
         })
         .addCase(fetchOne.rejected, (state, action) => {
-          if (state.currentRequestId !== action.meta.requestId) return
-          state.currentStatus = 'failed'
-          state.currentError = action.payload
+          const entry = state.recordCache[keyOf(action.meta.arg)]
+          if (entry?.requestId !== action.meta.requestId) return
+          entry.status = entry.hasData ? 'succeeded' : 'failed'
+          entry.isFetching = false
+          entry.error = action.payload
         })
-
-      builder
-        .addCase(fetchOptions.pending, (state) => {
-          state.options = []
-          state.optionsStatus = 'loading'
+        .addCase(fetchOptions.pending, (state, action) => {
+          const key = keyOf(action.meta.arg)
+          const previous = state.optionsCache[key]
+          state.optionsCache[key] = {
+            items: previous?.items ?? [],
+            hasData: previous?.hasData ?? false,
+            updatedAt: previous?.updatedAt ?? 0,
+            status: previous?.hasData ? 'succeeded' : 'loading',
+            error: null,
+            requestId: action.meta.requestId,
+            isFetching: true,
+          }
         })
         .addCase(fetchOptions.fulfilled, (state, action) => {
-          state.options = action.payload
-          state.optionsStatus = 'succeeded'
+          const entry = state.optionsCache[keyOf(action.meta.arg)]
+          if (entry?.requestId !== action.meta.requestId) return
+          entry.items = action.payload
+          entry.hasData = true
+          entry.status = 'succeeded'
+          entry.isFetching = false
+          entry.error = null
+          entry.updatedAt = Date.now()
+          prune(state.optionsCache, keyOf(action.meta.arg))
         })
-        .addCase(fetchOptions.rejected, (state) => {
-          state.optionsStatus = 'failed'
+        .addCase(fetchOptions.rejected, (state, action) => {
+          const entry = state.optionsCache[keyOf(action.meta.arg)]
+          if (entry?.requestId !== action.meta.requestId) return
+          entry.status = entry.hasData ? 'succeeded' : 'failed'
+          entry.isFetching = false
+          entry.error = action.payload
         })
 
       for (const thunk of [create, update, runAction]) {
@@ -110,6 +184,9 @@ export function createResourceSlice(name, api) {
           })
           .addCase(thunk.fulfilled, (state) => {
             state.mutationStatus = 'succeeded'
+            state.listCache = {}
+            state.recordCache = {}
+            state.optionsCache = {}
           })
           .addCase(thunk.rejected, (state, action) => {
             state.mutationStatus = 'failed'
@@ -124,5 +201,8 @@ export function createResourceSlice(name, api) {
     actions: slice.actions,
     thunks: { fetchList, fetchOne, fetchOptions, create, update, runAction },
     select: (state) => state[name],
+    selectList: (state, params) => state[name].listCache[keyOf(params)] ?? EMPTY_LIST,
+    selectOne: (state, id) => state[name].recordCache[keyOf(id)] ?? EMPTY_RECORD,
+    selectOptions: (state, params) => state[name].optionsCache[keyOf(params)] ?? EMPTY_OPTIONS,
   }
 }

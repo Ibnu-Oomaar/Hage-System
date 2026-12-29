@@ -49,8 +49,8 @@ export default function UniversityDetailsPage() {
   const dispatch = useDispatch()
   const enabled = isCatalogEnabled('universities')
   const departmentsEnabled = isCatalogEnabled('departments')
-  const { current: university, currentStatus, currentError } = useSelector(universityCatalog.select)
-  const { options: departments, optionsStatus } = useSelector(departmentCatalog.select)
+  const { record: university, status: currentStatus, error: currentError } = useSelector((state) => universityCatalog.selectOne(state, universityId))
+  const { items: departments, status: optionsStatus } = useSelector((state) => departmentCatalog.selectOptions(state, { university: universityId }))
 
   const load = useCallback(() => {
     if (enabled) dispatch(universityCatalog.thunks.fetchOne(universityId))

@@ -14,7 +14,6 @@ import { selectAdminProfile } from '../../redux/admin/adminSelectors.js'
 import { plural, truncate } from '../../utils/format.js'
 import { nameOf } from '../../utils/person.js'
 import { referenceOf } from '../../utils/reference.js'
-import { addedThisMonth } from '../../utils/series.js'
 
 const CATALOG = ['universities', 'departments', 'faculties', 'careerPaths', 'questions', 'advisors']
 
@@ -86,7 +85,7 @@ export default function DashboardPage() {
   if (!data) return <>{greeting}<LoadingBlock /></>
 
   const students = data.students
-  const newStudents = students ? addedThisMonth(students.items) : 0
+  const newStudents = students?.newThisMonth ?? 0
   const loaded = CATALOG.map((key) => data[key]).filter(Boolean)
   const records = loaded.reduce((sum, item) => sum + item.total, 0)
   const active = loaded.reduce((sum, item) => sum + item.active, 0)
@@ -123,7 +122,7 @@ export default function DashboardPage() {
                 icon={icon}
                 to={to}
                 value={data[key]?.total}
-                records={data[key]?.items}
+                added={data[key]?.newThisMonth}
                 note="Could not be counted"
               />
             ))}
@@ -136,8 +135,8 @@ export default function DashboardPage() {
           hint="Students and faculties added over time"
           heading="Students and faculties added over time"
           series={[
-            { name: 'Students', records: data.students?.items },
-            { name: 'Faculties', records: data.faculties?.items },
+            { name: 'Students', monthly: data.students?.monthly },
+            { name: 'Faculties', monthly: data.faculties?.monthly },
           ]}
         />
 

@@ -36,18 +36,16 @@ export default function CatalogList({
   const dispatch = useDispatch()
   const [params, setParams] = useSearchParams()
   const enabled = isCatalogEnabled(endpointKey)
-  const { items, pagination, listStatus, listError } = useSelector(catalog.select)
-  const parentOptions = useSelector((state) => (parent ? parent.catalog.select(state).options : NO_OPTIONS))
-
   const page = Math.max(1, Number(params.get('page')) || 1)
   const search = params.get('q') || ''
   const parentId = parent ? params.get(parent.param) || '' : ''
   const parentEnabled = Boolean(parent) && isCatalogEnabled(parent.endpointKey)
+  const query = { page, limit: CARD_PAGE_SIZE, search, ...(parent && parentId ? { [parent.param]: parentId } : {}) }
+  const { items, pagination, status: listStatus, error: listError, hasData } = useSelector((state) => catalog.selectList(state, query))
+  const parentOptions = useSelector((state) => (parent ? parent.catalog.selectOptions(state).items : NO_OPTIONS))
 
   const load = useCallback(() => {
     if (!enabled) return
-    const query = { page, limit: CARD_PAGE_SIZE, search }
-    if (parent && parentId) query[parent.param] = parentId
     dispatch(catalog.thunks.fetchList(query))
   }, [catalog, dispatch, enabled, page, parent, parentId, search])
 
@@ -78,9 +76,9 @@ export default function CatalogList({
         {unavailableText}
       </UnavailableState>
     )
-  } else if (listStatus === 'failed') {
+  } else if (listStatus === 'failed' && !hasData) {
     body = <ErrorState error={listError} onRetry={load} />
-  } else if (listStatus !== 'succeeded') {
+  } else if (listStatus !== 'succeeded' && !hasData) {
     body = <LoadingBlock label={`Loading ${noun}…`} />
   } else if (items.length === 0) {
     body = (

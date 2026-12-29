@@ -3,13 +3,20 @@ import { fetchDashboard } from '../../services/api/admin/dashboardApi.js'
 import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 
 export const fetchAdminDashboard = createApiThunk('adminDashboard/fetch', () => fetchDashboard(), {
-  condition: (_, { getState }) => getState().adminDashboard.status !== 'loading',
+  condition: (_, { getState }) => {
+    const { status, updatedAt = 0 } = getState().adminDashboard
+    return status !== 'loading' && (Date.now() - updatedAt >= 30_000)
+  },
 })
 
 const adminDashboardSlice = createSlice({
   name: 'adminDashboard',
-  initialState: { status: 'idle', data: null, error: null },
-  reducers: {},
+  initialState: { status: 'idle', data: null, error: null, updatedAt: 0 },
+  reducers: {
+    invalidateAdminDashboard(state) {
+      state.updatedAt = 0
+    },
+  },
   extraReducers(builder) {
     builder
       .addCase(fetchAdminDashboard.pending, (state) => {
@@ -19,6 +26,7 @@ const adminDashboardSlice = createSlice({
       .addCase(fetchAdminDashboard.fulfilled, (state, action) => {
         state.status = 'succeeded'
         state.data = action.payload
+        state.updatedAt = Date.now()
       })
       .addCase(fetchAdminDashboard.rejected, (state, action) => {
         state.status = 'failed'
@@ -27,4 +35,5 @@ const adminDashboardSlice = createSlice({
   },
 })
 
+export const { invalidateAdminDashboard } = adminDashboardSlice.actions
 export default adminDashboardSlice.reducer

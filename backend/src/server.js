@@ -23,6 +23,7 @@ import adminCareerPathRoutes from './routes/admin/admin_CareerPath.route.js';
 import adminAssessmentQuestionRoutes from './routes/admin/admin_AssessmentQuestion.route.js';
 import adminCareerAdvisorRoutes from './routes/admin/admin_CareerAdvisor.route.js';
 import adminReportRoutes from './routes/admin/admin_Report.route.js';
+import adminDashboardRoutes from './routes/admin/admin_Dashboard.route.js';
 
 // ==========================================
     // ENVIRONMENT CONFIGURATION
@@ -71,6 +72,7 @@ import adminReportRoutes from './routes/admin/admin_Report.route.js';
 
     // ADMIN
     server.use('/api/admin/auth', adminAuthRoutes);
+    server.use('/api/admin/dashboard', adminDashboardRoutes);
     server.use('/api/admin/users', adminUserRoutes);
     server.use('/api/admin/universities', adminUniversityRoutes);
     server.use('/api/admin/departments', adminDepartmentRoutes);

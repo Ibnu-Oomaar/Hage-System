@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { useSearchParams } from 'react-router-dom'
 import { PAGE_SIZE } from '../../constants/options.js'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle.js'
 import { notify } from '../../redux/shared/notificationSlice.js'
+import { invalidateAdminDashboard } from '../../redux/admin/adminDashboardSlice.js'
 import Button from '../common/Button.jsx'
 import PageHeader from '../common/PageHeader.jsx'
 import Pagination from '../common/Pagination.jsx'
@@ -33,13 +34,10 @@ function Details({ rows }) {
 /** Loads the full record before showing it, since list rows can be partial. */
 function RecordLoader({ resource, id, children }) {
   const dispatch = useDispatch()
-  const { current, currentStatus, currentError } = useSelector(resource.select)
+  const { record: current, status: currentStatus, error: currentError } = useSelector((state) => resource.selectOne(state, id))
 
   useEffect(() => {
     dispatch(resource.thunks.fetchOne(id))
-    return () => {
-      dispatch(resource.actions.clearCurrent())
-    }
   }, [dispatch, id, resource])
 
   if (currentStatus === 'failed') return <ErrorState error={currentError} />
@@ -79,14 +77,18 @@ export default function ResourceManager({
   useDocumentTitle(title)
   const dispatch = useDispatch()
   const [params, setParams] = useSearchParams()
-  const { items, pagination, listStatus, listError, mutationStatus, mutationError } = useSelector(resource.select)
   const [dialog, setDialog] = useState(null)
 
   const query = params.toString()
-  const load = useCallback(() => {
+  const listQuery = useMemo(() => {
     const values = Object.fromEntries(new URLSearchParams(query))
-    dispatch(resource.thunks.fetchList({ ...values, page: Number(values.page) || 1, limit: PAGE_SIZE }))
-  }, [dispatch, query, resource])
+    return { ...values, page: Number(values.page) || 1, limit: PAGE_SIZE }
+  }, [query])
+  const { items, pagination, status: listStatus, error: listError, hasData } = useSelector((state) => resource.selectList(state, listQuery))
+  const { mutationStatus, mutationError } = useSelector(resource.select)
+  const load = useCallback(() => {
+    dispatch(resource.thunks.fetchList(listQuery))
+  }, [dispatch, listQuery, resource])
   useEffect(load, [load])
 
   function setParam(key, value) {
@@ -106,6 +108,7 @@ export default function ResourceManager({
   async function run(thunk, message) {
     try {
       await dispatch(thunk).unwrap()
+      dispatch(invalidateAdminDashboard())
       dispatch(notify(message))
       close()
       load()
@@ -149,9 +152,9 @@ export default function ResourceManager({
         </div>
       )}
 
-      {listStatus === 'failed' ? (
+      {listStatus === 'failed' && !hasData ? (
         <ErrorState error={listError} onRetry={load} />
-      ) : listStatus !== 'succeeded' ? (
+      ) : listStatus !== 'succeeded' && !hasData ? (
         <LoadingBlock label={`Loading ${plural}…`} />
       ) : items.length === 0 ? (
         <EmptyState

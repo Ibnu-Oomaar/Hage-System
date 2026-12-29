@@ -4,7 +4,17 @@ import { savedFacultyApi } from '../../services/api/user/savedFacultyApi.js'
 import { createApiThunk } from '../../services/helpers/createApiThunk.js'
 import { idOf } from '../../utils/format.js'
 
-export const fetchSavedFaculties = createApiThunk('savedFaculty/list', (params) => savedFacultyApi.list(params))
+const CACHE_TTL = 60_000
+const requestKey = (value) => JSON.stringify(Object.fromEntries(Object.entries(value || {}).sort(([left], [right]) => left.localeCompare(right))))
+
+export const fetchSavedFaculties = createApiThunk('savedFaculty/list', (params) => savedFacultyApi.list(params), {
+  condition: (params, { getState }) => {
+    const { listStatus, listKey, listUpdatedAt = 0 } = getState().savedFaculty
+    const key = requestKey(params)
+    return !(listKey === key && listStatus === 'loading')
+      && !(listKey === key && listStatus === 'succeeded' && Date.now() - listUpdatedAt < CACHE_TTL)
+  },
+})
 
 export const fetchSavedIds = createApiThunk(
   'savedFaculty/ids',
@@ -62,6 +72,9 @@ const initialState = {
   pagination: { page: 1, totalPages: 0, total: 0 },
   listStatus: 'idle',
   listError: null,
+  listKey: null,
+  listUpdatedAt: 0,
+  listRequestId: null,
   ids: {},
   idsStatus: 'idle',
   pending: {},
@@ -74,20 +87,25 @@ const savedFacultySlice = createSlice({
   reducers: {},
   extraReducers(builder) {
     builder
-      .addCase(fetchSavedFaculties.pending, (state) => {
+      .addCase(fetchSavedFaculties.pending, (state, action) => {
+        state.listKey = requestKey(action.meta.arg)
+        state.listRequestId = action.meta.requestId
         state.listStatus = 'loading'
         state.listError = null
       })
       .addCase(fetchSavedFaculties.fulfilled, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return
         state.listStatus = 'succeeded'
         state.items = action.payload.items
         state.pagination = action.payload.pagination
+        state.listUpdatedAt = Date.now()
         for (const item of action.payload.items) {
           const id = idOf(item.faculty)
           if (id) state.ids[id] = true
         }
       })
       .addCase(fetchSavedFaculties.rejected, (state, action) => {
+        if (state.listRequestId !== action.meta.requestId) return
         state.listStatus = 'failed'
         state.listError = action.payload
       })
@@ -120,6 +138,7 @@ const savedFacultySlice = createSlice({
       .addCase(saveFaculty.fulfilled, (state, action) => {
         delete state.pending[action.meta.arg]
         state.ids[action.meta.arg] = true
+        state.listUpdatedAt = 0
       })
       .addCase(saveFaculty.rejected, (state, action) => {
         delete state.pending[action.meta.arg]
@@ -131,6 +150,7 @@ const savedFacultySlice = createSlice({
         delete state.pending[action.meta.arg]
         delete state.ids[action.meta.arg]
         state.items = state.items.filter((item) => idOf(item.faculty) !== action.meta.arg)
+        state.listUpdatedAt = 0
       })
       .addCase(removeSavedFaculty.rejected, (state, action) => {
         delete state.pending[action.meta.arg]

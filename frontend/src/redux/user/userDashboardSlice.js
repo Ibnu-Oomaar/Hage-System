@@ -21,12 +21,21 @@ export const loadDashboard = createApiThunk('userDashboard/load', async () => {
     settle(chatApi.list()),
   ])
   return { assessments, recommendations, saved, conversations }
+}, {
+  condition: (_, { getState }) => {
+    const { status, updatedAt = 0 } = getState().userDashboard
+    return status !== 'loading' && Date.now() - updatedAt >= 30_000
+  },
 })
 
 const userDashboardSlice = createSlice({
   name: 'userDashboard',
-  initialState: { status: 'idle', sections: null },
-  reducers: {},
+  initialState: { status: 'idle', sections: null, updatedAt: 0 },
+  reducers: {
+    invalidateUserDashboard(state) {
+      state.updatedAt = 0
+    },
+  },
   extraReducers(builder) {
     builder
       .addCase(loadDashboard.pending, (state) => {
@@ -35,6 +44,7 @@ const userDashboardSlice = createSlice({
       .addCase(loadDashboard.fulfilled, (state, action) => {
         state.status = 'succeeded'
         state.sections = action.payload
+        state.updatedAt = Date.now()
       })
       .addCase(loadDashboard.rejected, (state) => {
         state.status = 'failed'
@@ -42,4 +52,5 @@ const userDashboardSlice = createSlice({
   },
 })
 
+export const { invalidateUserDashboard } = userDashboardSlice.actions
 export default userDashboardSlice.reducer
