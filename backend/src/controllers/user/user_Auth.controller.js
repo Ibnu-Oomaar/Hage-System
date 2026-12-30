@@ -1,6 +1,6 @@
 import User from '../../schema/user.schema.js';
 import crypto from 'crypto';
-import transporter, {sendVerificationCode} from '../../utils/emailService.js';
+import transporter, { sendVerificationCode } from '../../utils/emailService.js';
 import {
     EMAIL_VERIFICATION_COOLDOWN_MS,
     generateVerificationCode,
@@ -10,7 +10,7 @@ import {
     normalizeEmail,
 } from '../../utils/emailPolicy.js';
 
-import {OAuth2Client} from "google-auth-library";
+import { OAuth2Client } from "google-auth-library";
 
 import jwt from "jsonwebtoken";
 
@@ -351,7 +351,7 @@ export const userVerifyEmail = async (req, res) => {
 };
 
 
- // 3. USER RESEND VERIFICATION CODE
+// 3. USER RESEND VERIFICATION CODE
 export const userResendVerificationCode = async (req, res) => {
     try {
         const { email } = req.body || {};
@@ -724,7 +724,7 @@ export const userGoogleLogin = async (req, res) => {
         res.cookie('hageToken', token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
+            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
             maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
@@ -764,7 +764,7 @@ export const userLogout = async (req, res) => {
         res.clearCookie('hageToken', {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
+            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         });
 
         return res.status(200).json({
