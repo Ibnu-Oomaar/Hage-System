@@ -1,6 +1,6 @@
 import User from '../../schema/user.schema.js';
 import jwt from 'jsonwebtoken';
-import transporter, {sendVerificationCode} from '../../utils/emailService.js';
+import transporter, { sendVerificationCode } from '../../utils/emailService.js';
 import {
     EMAIL_VERIFICATION_COOLDOWN_MS,
     generateVerificationCode,
@@ -105,7 +105,7 @@ export const adminLogin = async (req, res) => {
         res.cookie('hageAdminToken', token, {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
+            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
             maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
@@ -143,7 +143,7 @@ export const adminLogout = async (req, res) => {
         res.clearCookie('hageAdminToken', {
             httpOnly: true,
             secure: process.env.NODE_ENV === 'production',
-            sameSite: 'lax',
+            sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
         });
 
         // 2. SEND RESPONSE
