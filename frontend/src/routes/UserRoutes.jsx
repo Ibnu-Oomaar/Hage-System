@@ -22,3 +22,4 @@ export const userRoutes = (
     </Route>
   </Route>
 )
+//waxaan kusoo darat route
