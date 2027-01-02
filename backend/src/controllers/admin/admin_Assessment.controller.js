@@ -153,6 +153,6 @@ export const updateCurrentAssessmentSettings = async (req, res) => {
         return res.status(500).json({
             isSuccess: false,
             message: 'Internal server error.',
-        }
-    )
-}
+        });
+    }
+};
