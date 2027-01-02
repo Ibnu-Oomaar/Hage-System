@@ -61,7 +61,7 @@ export const createDepartment = async (req, res) => {
                 { name: name.trim() },
                 { slug: slug.trim().toLowerCase() },
             ],
-        });
+        }).collation({ locale: 'en', strength: 2 });
 
         if (existingDepartment) {
             return res.status(409).json({

@@ -41,10 +41,19 @@ export function createResourceSlice(name, api) {
   const fetchOne = createApiThunk(`${name}/fetchOne`, (id) => api.get(id), {
     condition: (id, { getState }) => shouldFetch(getState()[name].recordCache, keyOf(id)),
   })
-  // Up to 100 records for dropdowns and related lists, kept apart from the paged list.
+  // All option records are loaded separately from the paged list.
   const fetchOptions = createApiThunk(`${name}/fetchOptions`, async (params) => {
-    const { items } = await api.list({ limit: 100, ...params })
-    return items
+    const listParams = { limit: 100, ...params }
+    const firstPage = await api.list(listParams)
+    const totalPages = firstPage.pagination.totalPages
+    if (totalPages <= 1) return firstPage.items
+
+    const remainingPages = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, index) =>
+        api.list({ ...listParams, page: index + 2 }),
+      ),
+    )
+    return firstPage.items.concat(...remainingPages.map((page) => page.items))
   }, {
     condition: (params, { getState }) => shouldFetch(getState()[name].optionsCache, keyOf(params)),
   })

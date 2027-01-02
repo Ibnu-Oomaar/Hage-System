@@ -15,6 +15,8 @@ import { adminFaculties } from '../../redux/admin/facultySlice.js'
 
 import { formatDateTime } from '../../utils/format.js'
 
+const EMPTY_OPTIONS = []
+
 // ==========================================
 // FACULTY DETAILS
 // ==========================================
@@ -102,12 +104,12 @@ export default function FacultiesPage() {
 
   // Safely retrieve departments from Redux
   const departmentOptions = useSelector(
-    (state) => adminDepartments.select(state)?.options
+    (state) => adminDepartments.selectOptions(state, {}).items
   )
 
   const departments = Array.isArray(departmentOptions)
     ? departmentOptions
-    : []
+    : EMPTY_OPTIONS
 
   // ==========================================
   // FETCH DEPARTMENTS

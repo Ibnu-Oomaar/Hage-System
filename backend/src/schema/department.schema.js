@@ -58,6 +58,15 @@ departmentSchema.index(
     { unique: true }
 );
 
+departmentSchema.index(
+    { university: 1, name: 1 },
+    {
+        unique: true,
+        collation: { locale: 'en', strength: 2 },
+        name: 'unique_department_name_per_university_case_insensitive',
+    }
+);
+
 // Prevent duplicate slugs within the same university.
 departmentSchema.index(
     { university: 1, slug: 1 },
