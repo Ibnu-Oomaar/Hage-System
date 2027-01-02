@@ -243,3 +243,4 @@ export default function ComparePage() {
     </>
   )
 }
+//compare two or more faculties
